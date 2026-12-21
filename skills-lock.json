@@ -1,0 +1,75 @@
+{
+  "skills": {
+    "banner-design": {
+      "commit": "babcba7506f82f64221d38b2899698dcd046bced",
+      "computedHash": "4b22f6f48afc6fcd72e6f3ae106a4dca11b33b88221efded1f5c62d8f9afb50d",
+      "skillPath": ".claude/skills/banner-design/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "brand": {
+      "commit": "babcba7506f82f64221d38b2899698dcd046bced",
+      "computedHash": "4df1fac303ec9c230819089b482615d1d7fd8358c7cc5078c64649a3ace29e22",
+      "skillPath": ".claude/skills/brand/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "brand-identity": {
+      "commit": "4639362602153ddeed49b593dd7f286bfa9627c2",
+      "computedHash": "aae1d0851d4e93da132fab945b818082befcb01779b0458b28f649fd4c17c3ce",
+      "skillPath": "skills/brand-identity/SKILL.md",
+      "source": "fatihaydost/brand-identity-skill",
+      "sourceType": "github"
+    },
+    "custom-icons": {
+      "commit": "626d4a16bb3e98ba4e8575c5e3dad1ff7c798e50",
+      "computedHash": "e6aedc1be93895279cc87b522cbc7c1b5bf4f63b278954513cf61b83749ce5b1",
+      "skillPath": "skills/SKILL.md",
+      "source": "JKc66/custom-icons-skill",
+      "sourceType": "github"
+    },
+    "design": {
+      "commit": "babcba7506f82f64221d38b2899698dcd046bced",
+      "computedHash": "8bab541f938be11a895cfcce95d09310608826f38ed584594b44e27b847d8eff",
+      "skillPath": ".claude/skills/design/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "design-system": {
+      "commit": "babcba7506f82f64221d38b2899698dcd046bced",
+      "computedHash": "d13ff07c06d74186c5b2b41818884c473d928681d4399b69509cc6ccf3585ce9",
+      "skillPath": ".claude/skills/design-system/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "logo-design": {
+      "commit": "9e92d677c1c4b971c13f492d62d81a3de7d27442",
+      "computedHash": "1e43981509936ee4ba378f9cff590f5e547a6ed3d8b9a65ece6a43473b671ed1",
+      "skillPath": "skills/logo-design/SKILL.md",
+      "source": "kaankiziltug/logo-design-skill",
+      "sourceType": "github"
+    },
+    "slides": {
+      "commit": "babcba7506f82f64221d38b2899698dcd046bced",
+      "computedHash": "059825b15a508a5f1533ab646f968ffcbcdbb8eadd76c2d122151bfbcf19d287",
+      "skillPath": ".claude/skills/slides/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "ui-styling": {
+      "commit": "babcba7506f82f64221d38b2899698dcd046bced",
+      "computedHash": "350af38fe20aa46c8730831aade285b7e8061c949747bc1b9ee64d6e2162e611",
+      "skillPath": ".claude/skills/ui-styling/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "commit": "babcba7506f82f64221d38b2899698dcd046bced",
+      "computedHash": "ce5be8f67d4be2a977c880b20817f18adbb2fbcf362fac7428764c9cd95fd7dc",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

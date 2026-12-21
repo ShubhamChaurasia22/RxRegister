@@ -1,0 +1,543 @@
+@import "tailwindcss";
+
+@theme {
+  /* Steep Colors */
+  --color-ink-black: #17191c;
+  --color-paper-white: #ffffff;
+  --color-mist-gray: #f2f2f3;
+  --color-fog-white: #fafafb;
+  --color-slate-gray: #777b86;
+  --color-ash-gray: #979799;
+  --color-smoke-gray: #a3a6af;
+  --color-blush-peach: #fbe1d1;
+  --color-sienna-brown: #5d2a1a;
+
+  /* Typography */
+  --font-serif-display: var(--font-signifier), ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --font-sans-ui: var(--font-sohne), var(--font-devanagari), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Radii */
+  --radius-card: 24px;
+  --radius-artifact: 20px;
+  --radius-input: 16px;
+  --radius-image: 12px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-subtle: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 4px 24px 0 rgba(0, 0, 0, 0.08);
+  --shadow-subtle-2: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 8px 40px 0 rgba(0, 0, 0, 0.1);
+  --shadow-artifact: 0 0 0 1px rgba(4, 23, 43, 0.05), 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+
+:root {
+  /* Font Families */
+  --font-signifier: "Source Serif 4", ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --font-sohne: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-jetbrains: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-devanagari: "Noto Sans Devanagari", system-ui, sans-serif;
+
+  /* Steep Core Tokens */
+  --color-ink-black: #17191c;
+  --color-paper-white: #ffffff;
+  --color-mist-gray: #f2f2f3;
+  --color-fog-white: #fafafb;
+  --color-slate-gray: #777b86;
+  --color-ash-gray: #979799;
+  --color-smoke-gray: #a3a6af;
+  --color-blush-peach: #fbe1d1;
+  --color-sienna-brown: #5d2a1a;
+
+  /* Semantic Aliases */
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --surface-subtle: #f2f2f3;
+  --surface-fog: #fafafb;
+  --surface-hover: #fafafb;
+
+  --ink: #17191c;
+  --ink-secondary: #17191c;
+  --ink-muted: #777b86;
+  --ink-tertiary: #979799;
+  --ink-placeholder: #a3a6af;
+  --border: #ececec;
+  --border-strong: #d8d9dd;
+
+  /* Brand & Accent (97% monochrome + Blush Peach / Sienna Brown) */
+  --primary: #17191c;
+  --primary-mid: #2a2d33;
+  --primary-accent: #5d2a1a;
+  --primary-soft: #f2f2f3;
+  --primary-fg: #ffffff;
+
+  --accent: #fbe1d1;
+  --accent-hover: #f7d3bd;
+  --accent-deep: #5d2a1a;
+  --accent-soft: #fbe1d1;
+  --accent-ring: rgba(93, 42, 26, 0.18);
+
+  /* Quiet Monochrome Status Tokens */
+  --sapphire: #17191c;
+  --sapphire-soft: #f2f2f3;
+  --sapphire-ring: rgba(23, 25, 28, 0.12);
+
+  --status-ok: #17191c;
+  --status-ok-bg: #f2f2f3;
+  --status-ok-ring: rgba(23, 25, 28, 0.12);
+
+  --status-warn: #5d2a1a;
+  --status-warn-bg: #fbe1d1;
+  --status-warn-ring: rgba(93, 42, 26, 0.16);
+
+  --status-critical: #5d2a1a;
+  --status-critical-bg: #fbe1d1;
+  --status-critical-ring: rgba(93, 42, 26, 0.24);
+
+  /* Elevation & Radii */
+  --shadow-subtle: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 4px 24px 0 rgba(0, 0, 0, 0.08);
+  --shadow-subtle-2: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 8px 40px 0 rgba(0, 0, 0, 0.1);
+  --shadow-card: 0 0 0 1px rgba(4, 23, 43, 0.05), 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  --shadow-card-hover: 0 0 0 1px rgba(4, 23, 43, 0.08), 0 24px 36px -8px rgba(0, 0, 0, 0.12);
+  --shadow-control: 0 0 0 1px rgba(0, 0, 0, 0.06);
+
+  --radius-card: 24px;
+  --radius-artifact: 20px;
+  --radius-panel: 16px;
+  --radius-input: 16px;
+  --radius-image: 12px;
+  --radius-btn: 9999px;
+  --radius-pill: 9999px;
+}
+
+@layer base {
+  html {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sohne), var(--font-devanagari), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  .font-serif-editorial {
+    font-family: var(--font-signifier), ui-serif, Georgia, Cambria, "Times New Roman", serif;
+    font-weight: 400;
+    letter-spacing: -0.015em;
+  }
+
+  h3,
+  .font-display {
+    font-family: var(--font-sohne), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.009em;
+  }
+
+  ::selection {
+    background-color: var(--color-blush-peach);
+    color: var(--color-sienna-brown);
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink-black);
+    outline-offset: 2px;
+  }
+}
+
+[data-locale="hi"] {
+  font-family: var(--font-devanagari), var(--font-sohne), system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+.font-mono-num {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /* Steep Neutral Card — flat, #f2f2f3, 24px radius, zero shadow, zero border */
+  .steep-card {
+    background-color: var(--color-mist-gray);
+    border-radius: 24px;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Steep Accent Peach Card — rare editorial spotlight, max 1 per page */
+  .steep-card-peach {
+    background-color: var(--color-blush-peach);
+    color: var(--color-sienna-brown);
+    border-radius: 24px;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Steep Floating Product Artifact — the only elevated surface */
+  .steep-artifact {
+    background-color: var(--color-paper-white);
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Existing class alias mapped cleanly to Steep */
+  .saas-card {
+    background-color: var(--color-mist-gray);
+    border: 0;
+    border-radius: var(--radius-card);
+    box-shadow: none;
+  }
+
+  .saas-card-interactive {
+    background-color: var(--color-paper-white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: none;
+    transition: box-shadow 220ms ease, border-color 220ms ease, transform 220ms ease;
+  }
+
+  .saas-card-interactive:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-subtle);
+  }
+
+  /* Typographic Tag / Subtle Pill */
+  .pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-pill);
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .pill-ok {
+    background-color: var(--color-mist-gray);
+    color: var(--color-ink-black);
+    box-shadow: inset 0 0 0 1px rgba(23, 25, 28, 0.08);
+  }
+
+  .pill-sapphire {
+    background-color: var(--color-mist-gray);
+    color: var(--color-ink-black);
+    box-shadow: inset 0 0 0 1px rgba(23, 25, 28, 0.12);
+  }
+
+  .pill-warn {
+    background-color: var(--color-blush-peach);
+    color: var(--color-sienna-brown);
+    box-shadow: inset 0 0 0 1px rgba(93, 42, 26, 0.14);
+  }
+
+  .pill-rose {
+    background-color: var(--color-blush-peach);
+    color: var(--color-sienna-brown);
+    box-shadow: inset 0 0 0 1px rgba(93, 42, 26, 0.24);
+  }
+
+  .pill-neutral {
+    background-color: var(--color-mist-gray);
+    color: var(--color-slate-gray);
+  }
+
+  /* Backward-compatible stamp aliases */
+  .stamp-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-pill);
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .stamp-ok { background-color: var(--color-mist-gray); color: var(--color-ink-black); }
+  .stamp-navy { background-color: var(--color-mist-gray); color: var(--color-ink-black); }
+  .stamp-warn { background-color: var(--color-blush-peach); color: var(--color-sienna-brown); }
+  .stamp-critical { background-color: var(--color-blush-peach); color: var(--color-sienna-brown); }
+
+  /* Steep Pill Button — Filled (#17191c solid black lozenge, no shadow) */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-radius: 9999px;
+    background-color: var(--color-ink-black);
+    color: var(--color-paper-white);
+    font-weight: 400;
+    font-size: 0.9375rem;
+    padding: 0 1.25rem;
+    border: 1px solid var(--color-ink-black);
+    box-shadow: none;
+    transition: background-color 160ms ease, opacity 160ms ease, transform 120ms ease;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: #2b2e34;
+    border-color: #2b2e34;
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+  }
+
+  /* Steep Secondary Primary Alias (also maps to solid Ink Black pill) */
+  .btn-saffron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-radius: 9999px;
+    background-color: var(--color-ink-black);
+    color: var(--color-paper-white);
+    font-weight: 400;
+    font-size: 0.9375rem;
+    padding: 0 1.25rem;
+    border: 1px solid var(--color-ink-black);
+    box-shadow: none;
+    transition: background-color 160ms ease, transform 120ms ease;
+  }
+  .btn-saffron:hover:not(:disabled) {
+    background-color: #2b2e34;
+  }
+  .btn-saffron:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  /* Steep Pill Button — Ghost (1px solid #17191c, transparent) */
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-radius: 9999px;
+    background-color: transparent;
+    color: var(--color-ink-black);
+    border: 1px solid var(--color-ink-black);
+    font-weight: 400;
+    font-size: 0.9375rem;
+    padding: 0 1.25rem;
+    box-shadow: none;
+    transition: background-color 160ms ease, transform 120ms ease;
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-mist-gray);
+  }
+  .btn-secondary:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  /* Steep Text Link with Arrow */
+  .steep-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-ink-black);
+    font-size: 1rem;
+    font-weight: 400;
+    padding: 0.5rem 0;
+    text-decoration: none;
+  }
+  .steep-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  /* Steep Input / Composer */
+  .saas-input {
+    min-height: 44px;
+    width: 100%;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background-color: var(--color-paper-white);
+    padding: 0 0.875rem;
+    font-size: 0.9375rem;
+    color: var(--color-ink-black);
+    box-shadow: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .saas-input::placeholder {
+    color: var(--color-smoke-gray);
+  }
+  .saas-input:focus {
+    border-color: var(--color-ink-black);
+    box-shadow: 0 0 0 3px rgba(23, 25, 28, 0.08);
+    outline: none;
+  }
+
+  /* Replace ugly native OS dropdown arrows globally on every <select> */
+  select.saas-input,
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23777b86' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2.5rem;
+  }
+  select.saas-input:hover,
+  select:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.credential-card {
+  background-color: var(--color-ink-black);
+  color: var(--color-paper-white);
+  border-radius: 24px;
+  box-shadow: none;
+}
+
+/* Editorial Data Table */
+.ledger-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ledger-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--color-fog-white);
+  color: var(--color-ash-gray);
+  font-weight: 500;
+  font-size: 0.75rem;
+  text-align: left;
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.ledger-table tbody tr {
+  background-color: var(--color-paper-white);
+  transition: background-color 140ms ease;
+}
+
+.ledger-table tbody tr:hover {
+  background-color: var(--color-fog-white);
+}
+
+.ledger-table tbody td {
+  padding: 0.875rem 0.875rem;
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--color-mist-gray);
+  vertical-align: top;
+}
+
+.ledger-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+@keyframes duty-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.7); opacity: 0; }
+}
+
+.duty-pulse-ring {
+  animation: duty-pulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes border-beam-spin {
+  to { transform: rotate(360deg); }
+}
+
+.border-beam-spinner {
+  animation: border-beam-spin 7s linear infinite;
+}
+
+/* 3D Acrylic Standee Stage */
+.acrylic-stage {
+  perspective: 1400px;
+}
+
+.acrylic-standee {
+  transform: rotateY(-10deg) rotateX(5deg);
+  transform-style: preserve-3d;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 250, 251, 0.96) 100%);
+  box-shadow:
+    16px 26px 46px -14px rgba(23, 25, 28, 0.16),
+    -1px -1px 0 1px rgba(255, 255, 255, 0.95),
+    4px 0 0 0 rgba(236, 236, 236, 0.95),
+    8px 0 0 0 rgba(216, 217, 221, 0.55);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms ease;
+}
+
+.acrylic-standee:hover {
+  transform: rotateY(-3deg) rotateX(2deg) translateY(-4px);
+}
+
+.acrylic-gloss {
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.25) 56%, rgba(255, 255, 255, 0) 74%);
+  pointer-events: none;
+}
+
+.acrylic-base {
+  transform: rotateY(-10deg) rotateX(74deg) translateY(-6px);
+  background: linear-gradient(90deg, #979799 0%, #f2f2f3 35%, #777b86 65%, #e5e5e7 100%);
+  box-shadow: 0 16px 26px -8px rgba(23, 25, 28, 0.24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .acrylic-standee,
+  .acrylic-base {
+    transform: none !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .acrylic-standee,
+  .acrylic-base {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}

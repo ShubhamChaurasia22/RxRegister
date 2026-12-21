@@ -1,0 +1,193 @@
+"use client";
+
+import React, { useState } from "react";
+import { motion } from "motion/react";
+import { CheckCircle2, Mail, MessageSquare, Clock } from "lucide-react";
+import { type FieldErrors, validateContactForm } from "@/lib/validation";
+import { FieldError, inputErrorClass } from "./ui/FieldError";
+
+type InquiryType = "retail" | "hospital" | "compliance";
+
+export function ContactForm() {
+  const [inquiryType, setInquiryType] = useState<InquiryType>("retail");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pharmacy, setPharmacy] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const errors = validateContactForm({ name, phone, message });
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setError("Please fix the highlighted fields below.");
+      return;
+    }
+    setSubmitted(true);
+  };
+
+  if (submitted) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="steep-card-peach p-8 space-y-4 text-center"
+      >
+        <CheckCircle2 className="w-8 h-8 text-[#5d2a1a] mx-auto" />
+        <h2 className="font-serif-editorial text-[30px] text-[#5d2a1a]">
+          Request logged.
+        </h2>
+        <p className="text-[15px] text-[#5d2a1a]/90 max-w-[44ch] mx-auto">
+          Thank you, {name}. Our preview form validates locally — connect your email/WhatsApp webhook before go-live to receive live submissions from {pharmacy || "your pharmacy"}.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setSubmitted(false);
+            setMessage("");
+            setFieldErrors({});
+          }}
+          className="btn-secondary border-[#5d2a1a] text-[#5d2a1a] hover:bg-[#5d2a1a]/10 min-h-[40px] text-[14px]"
+        >
+          Send another message
+        </button>
+      </motion.div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="steep-artifact p-6 sm:p-8 space-y-5">
+      <div className="space-y-2">
+        <div className="text-[13px] text-[#979799]">Inquiry type</div>
+        <div className="inline-flex flex-wrap rounded-full bg-[#f2f2f3] p-1 gap-1">
+          {(
+            [
+              { id: "retail", label: "Retail chemist" },
+              { id: "hospital", label: "Hospital pharmacy" },
+              { id: "compliance", label: "Grievance / audit" },
+            ] as const
+          ).map((tab) => {
+            const active = inquiryType === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setInquiryType(tab.id)}
+                className={`rounded-full px-3.5 py-1.5 text-[13px] transition-colors ${
+                  active
+                    ? "bg-white text-[#17191c] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                    : "text-[#777b86] hover:text-[#17191c]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-[12px] bg-[#fbe1d1] px-4 py-3 text-[13.5px] text-[#5d2a1a]" role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5 text-[13px] text-[#777b86]">
+          <label htmlFor="contact-name" className="block">Your full name *</label>
+          <input
+            id="contact-name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              clearFieldError("name");
+            }}
+            aria-invalid={Boolean(fieldErrors.name)}
+            placeholder="e.g. Rajesh Gupta"
+            className={`saas-input ${inputErrorClass(Boolean(fieldErrors.name))}`}
+          />
+          <FieldError message={fieldErrors.name} />
+        </div>
+
+        <div className="space-y-1.5 text-[13px] text-[#777b86]">
+          <label htmlFor="contact-phone" className="block">Mobile number (+91) *</label>
+          <input
+            id="contact-phone"
+            inputMode="numeric"
+            maxLength={10}
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value.replace(/\D/g, ""));
+              clearFieldError("phone");
+            }}
+            aria-invalid={Boolean(fieldErrors.phone)}
+            placeholder="9876543210"
+            className={`saas-input font-mono-num ${inputErrorClass(Boolean(fieldErrors.phone))}`}
+          />
+          <FieldError message={fieldErrors.phone} />
+        </div>
+      </div>
+
+      <label className="block space-y-1.5 text-[13px] text-[#777b86]">
+        <span>Pharmacy / hospital name (optional)</span>
+        <input
+          value={pharmacy}
+          onChange={(e) => setPharmacy(e.target.value)}
+          placeholder="e.g. Aminabad Medicos, Lucknow"
+          className="saas-input"
+        />
+      </label>
+
+      <div className="space-y-1.5 text-[13px] text-[#777b86]">
+        <label htmlFor="contact-message" className="block">How can we help? *</label>
+        <textarea
+          id="contact-message"
+          rows={4}
+          value={message}
+          onChange={(e) => {
+            setMessage(e.target.value);
+            clearFieldError("message");
+          }}
+          aria-invalid={Boolean(fieldErrors.message)}
+          placeholder="Tell us about your Marg/Busy Excel setup, branch count, or inspection question…"
+          className={`saas-input py-3 h-auto resize-y ${inputErrorClass(Boolean(fieldErrors.message))}`}
+        />
+        <FieldError message={fieldErrors.message} />
+      </div>
+
+      <button type="submit" className="btn-primary w-full min-h-[46px]">
+        Send message
+      </button>
+
+      <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t border-[#ececec] text-[12.5px] text-[#777b86]">
+        <div className="flex items-center gap-2">
+          <Clock className="w-4 h-4 text-[#17191c] shrink-0" />
+          Mon–Sat, 9am–7pm IST
+        </div>
+        <div className="flex items-center gap-2">
+          <Mail className="w-4 h-4 text-[#17191c] shrink-0" />
+          <span className="truncate">
+            {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "Support via form"}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <MessageSquare className="w-4 h-4 text-[#17191c] shrink-0" />
+          WhatsApp setup help
+        </div>
+      </div>
+    </form>
+  );
+}
