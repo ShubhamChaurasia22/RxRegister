@@ -5,10 +5,10 @@ interface IconProps {
 }
 
 /**
- * Proprietary Geometric Brand Mark for RxRegister UP
- * Combines a crisp medical cross, shield silhouette, and QR corner brackets.
+ * Proprietary Geometric Brand Mark for BYOP (Bring Your Own Pharmacy)
+ * Combines a pharmacy storefront awning, crisp medical cross, and QR corner brackets.
  */
-export function RxRegisterLogo({ className = "w-8 h-8" }: IconProps) {
+export function ByopLogo({ className = "w-8 h-8" }: IconProps) {
   return (
     <svg
       className={`inline-block shrink-0 ${className}`}
@@ -18,19 +18,29 @@ export function RxRegisterLogo({ className = "w-8 h-8" }: IconProps) {
       aria-hidden="true"
     >
       <rect width="36" height="36" rx="10" fill="#17191C" />
+      {/* Storefront awning bar */}
       <path
-        d="M8.5 13V9.5C8.5 8.95 8.95 8.5 9.5 8.5H13M23 8.5H26.5C27.05 8.5 27.5 8.95 27.5 9.5V13M27.5 23V26.5C27.5 27.05 27.05 27.5 26.5 27.5H23M13 27.5H9.5C8.95 27.5 8.5 27.05 8.5 26.5V23"
-        stroke="#FBE1D1"
-        strokeWidth="2"
+        d="M7.5 11.5C7.5 9.84 8.84 8.5 10.5 8.5H25.5C27.16 8.5 28.5 9.84 28.5 11.5V12.5H7.5V11.5Z"
+        fill="#FBE1D1"
+      />
+      {/* QR / Storeframe base brackets */}
+      <path
+        d="M8.5 16.5V25C8.5 26.38 9.62 27.5 11 27.5H13.5M22.5 27.5H25C26.38 27.5 27.5 26.38 27.5 25V16.5"
+        stroke="#0F766E"
+        strokeWidth="2.2"
         strokeLinecap="round"
       />
+      {/* Crisp Medical Cross */}
       <path
-        d="M15.75 11.5H20.25V15.75H24.5V20.25H20.25V24.5H15.75V20.25H11.5V15.75H15.75V11.5Z"
+        d="M16 15.25H20V18.75H23.5V22.75H20V26.25H16V22.75H12.5V18.75H16V15.25Z"
         fill="#FFFFFF"
       />
     </svg>
   );
 }
+
+/** Backwards-compatible alias */
+export const RxRegisterLogo = ByopLogo;
 
 /** 1. Form 20/21 Official Seal */
 export function IconFormSeal({ className = "w-5 h-5" }: IconProps) {

@@ -244,3 +244,66 @@ test("hygiene: zero hardcoded placeholder domains remain in src/", () => {
     );
   }
 });
+
+test("security: sensitive drug licence scans use private-kyc bucket with signed URLs", () => {
+  const docRoute = fs.readFileSync(
+    path.join(root, "src/app/api/compliance/document/route.ts"),
+    "utf8"
+  );
+  assert.match(docRoute, /PRIVATE_KYC_BUCKET\s*=\s*"private-kyc"/);
+  assert.match(docRoute, /createBucket\(PRIVATE_KYC_BUCKET,\s*\{\s*public:\s*false\s*\}/);
+  assert.match(docRoute, /createSignedUrl\(/);
+});
+
+test("compliance: WCAG contrast ratio helper and DPDP/IT Act clauses are present", async () => {
+  const { getContrastRatio } = await import("../src/lib/themes.ts");
+  assert.equal(getContrastRatio("#000000", "#FFFFFF"), 21);
+  assert.ok(getContrastRatio("#0F766E", "#FFFFFF") >= 4.5);
+
+  const termsSrc = fs.readFileSync(path.join(root, "src/app/terms/page.tsx"), "utf8");
+  const privacySrc = fs.readFileSync(path.join(root, "src/app/privacy/page.tsx"), "utf8");
+  assert.match(termsSrc, /Section 79/);
+  assert.match(privacySrc, /Data Fiduciary.*Data Processor/s);
+  assert.match(privacySrc, /CERT-In/);
+});
+
+test("compliance: anti-rented-licence UPSPC check, zero dark-pattern consent, and 1-click deactivation exist", () => {
+  const compRoute = fs.readFileSync(path.join(root, "src/app/api/compliance/route.ts"), "utf8");
+  assert.match(compRoute, /DUPLICATE_UPSPC_BLOCKED/);
+  assert.match(compRoute, /status:\s*409/);
+
+  const onboardingSrc = fs.readFileSync(path.join(root, "src/app/onboarding/page.tsx"), "utf8");
+  assert.match(onboardingSrc, /useState\(false\).*consentAccepted|consentAccepted.*useState\(false\)/);
+
+  const deactRoute = fs.readFileSync(path.join(root, "src/app/api/account/deactivate/route.ts"), "utf8");
+  assert.match(deactRoute, /is_public_active:\s*false/);
+  assert.match(deactRoute, /DPDP_DEACTIVATION_REQUESTED/);
+});
+
+test("compliance: DMRA 1954 prohibited-claim scanner blocks miracle cure claims", async () => {
+  const { scanCopyForDmraViolations } = await import("../src/lib/dmra-guard.ts");
+  const bad = scanCopyForDmraViolations({
+    heroTitle: "Guaranteed cure for diabetes in 7 days",
+    about: "We are a licensed medical store.",
+  });
+  assert.ok(bad.length >= 1, "Should flag DMRA cure claim");
+
+  const clean = scanCopyForDmraViolations({
+    heroTitle: "Licensed Pharmacy & Live Medicine Stock",
+    about: "Dispensing authentic medicines under registered pharmacist supervision.",
+  });
+  assert.equal(clean.length, 0);
+});
+
+test("compliance: custom domain guard blocks reserved gov/platform domains and PCI-DSS/RBI/GST terms exist", () => {
+  const domRoute = fs.readFileSync(path.join(root, "src/app/api/domain-request/route.ts"), "utf8");
+  assert.match(domRoute, /upfsda/);
+  assert.match(domRoute, /cdsco/);
+  assert.match(domRoute, /rxregister/);
+
+  const termsSrc = fs.readFileSync(path.join(root, "src/app/terms/page.tsx"), "utf8");
+  assert.match(termsSrc, /SAC 998314/);
+  assert.match(termsSrc, /RBI/);
+  assert.match(termsSrc, /PCI-DSS/);
+  assert.match(termsSrc, /No Automated Medical Advice/);
+});

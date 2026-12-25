@@ -39,16 +39,20 @@ const SECTIONS = [
     body: "When you test the interactive demo or preview Excel/CSV imports, files are parsed directly inside your browser memory so headers can be auto-mapped and expired batches flagged before publishing to your isolated tenant database.",
   },
   {
-    title: "4. Security & Storage Practices",
-    body: "Traffic is encrypted over HTTPS with strict HTTP security headers (HSTS, X-Frame-Options: DENY, X-Content-Type-Options: nosniff). Cron automation endpoints fail closed without a Bearer secret, login redirects reject external open redirects, and CSV audit exports neutralize spreadsheet formula injection.",
+    title: "4. Security, Private KYC Storage & CERT-In Readiness",
+    body: "Traffic is encrypted over HTTPS with strict HTTP security headers (HSTS, X-Frame-Options: DENY, X-Content-Type-Options: nosniff). Sensitive Drug Licence scans (Form 20/21/20B) are stored in a private, non-public storage bucket accessed only via short-lived signed URLs. Cron automation endpoints fail closed without a Bearer secret, login redirects reject external open redirects, CSV audit exports neutralize formula injection, and security incidents are handled in accordance with CERT-In reporting timelines.",
   },
   {
-    title: "5. Your Rights Under DPDP Act, 2023",
-    body: "As a Data Principal, you have the right to access your stored records, correct inaccurate licence or pharmacist information, withdraw consent, export your compliance log, and request account and data deletion. Submit requests via the Grievance Officer listed on our About page or through our Contact form.",
+    title: "5. Data Fiduciary vs. Data Processor (DPDP Act, 2023)",
+    body: "For patient/visitor inquiries and shop records, the registered pharmacy acts as the Data Fiduciary and RxRegister acts as the Data Processor under India's Digital Personal Data Protection (DPDP) Act, 2023. As a Data Principal, you have the right to access and export your stored records in JSON format (/api/account/export), correct inaccurate licence or pharmacist information, withdraw consent, and request account and data deletion via our Grievance Officer.",
   },
   {
     title: "6. Cookies & Local State",
-    body: "We use essential session cookies solely to keep pharmacy owners signed into the dashboard and store selected display language (English or Hindi) on the public QR storefront. We do not embed third-party ad-tracking pixels.",
+    body: "We use strictly HttpOnly server-side session cookies solely to keep pharmacy owners signed into the dashboard. We do not store auth tokens in localStorage or sessionStorage, and we do not embed third-party ad-tracking pixels.",
+  },
+  {
+    title: "7. Grievance Officer (IT Act 2000 & DPDP Act 2023)",
+    body: "In accordance with Rule 5(9) of the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011 and the Digital Personal Data Protection Act, 2023, you may contact our Grievance Officer for data correction, consent withdrawal, or account erasure via our Contact page or by emailing grievance@rxregister.in (acknowledged within 24 hours, resolved within 15 days).",
   },
 ];
 

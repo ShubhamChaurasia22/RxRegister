@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { AnimatedDrawer } from "@/components/MotionPrimitives";
 import { useTenantContext } from "@/lib/use-tenant-context";
-import { createClient } from "@/lib/supabase/client";
 import { calculatePtrTiers, formatDateShort, formatInr } from "@/lib/pricing";
 import { CATEGORY_LABELS } from "@/lib/i18n";
 import type { InventoryBatchRow, ProductCategory } from "@/lib/types";
@@ -42,17 +41,13 @@ export default function InventoryPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadBatches = useCallback(async (tenantId: string) => {
+  const loadBatches = useCallback(async (_tenantId: string) => {
     setLoadingRows(true);
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("inventory_batches")
-        .select("*")
-        .eq("tenant_id", tenantId)
-        .order("expiry_date", { ascending: true });
-      if (error) throw error;
-      setRows((data as InventoryBatchRow[]) ?? []);
+      const res = await fetch("/api/inventory", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load inventory.");
+      const data = (await res.json()) as { rows?: InventoryBatchRow[] };
+      setRows(data.rows ?? []);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load inventory.");
     } finally {
@@ -63,25 +58,6 @@ export default function InventoryPage() {
   useEffect(() => {
     if (!ctx.tenant?.id) return;
     loadBatches(ctx.tenant.id);
-
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`inv-${ctx.tenant.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "inventory_batches",
-          filter: `tenant_id=eq.${ctx.tenant.id}`,
-        },
-        () => loadBatches(ctx.tenant!.id)
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, [ctx.tenant?.id, loadBatches]);
 
   const ptrPreview = useMemo(
@@ -123,49 +99,17 @@ export default function InventoryPage() {
     }
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from("inventory_batches").upsert(
-        {
-          tenant_id: ctx.tenant.id,
-          category: form.category,
-          brand_name: form.brand_name.trim(),
-          generic_salt: form.generic_salt.trim(),
-          dosage_form: form.dosage_form.trim() || null,
-          pack_size: form.pack_size.trim(),
-          manufacturer_name: form.manufacturer_name.trim() || "Unspecified",
-          batch_no: form.batch_no.trim().toUpperCase(),
-          expiry_date: form.expiry_date,
-          invoice_ptr: Number(form.invoice_ptr) || 0,
-          gst_slab: Number(form.gst_slab) || 12,
-          trade_discount_pct: Number(form.trade_discount_pct) || 0,
-          scheme_paid_qty: Math.max(1, Number(form.scheme_paid_qty) || 1),
-          scheme_free_qty: Math.max(0, Number(form.scheme_free_qty) || 0),
-          ptc_price: ptc,
-          mrp,
-          quantity_available: Math.max(0, parseInt(form.quantity_available, 10) || 0),
-          low_stock_threshold: Math.max(0, parseInt(form.low_stock_threshold, 10) || 10),
-          rack_location: form.rack_location.trim() || null,
-        },
-        { onConflict: "tenant_id,brand_name,pack_size,batch_no" }
-      );
-      if (error) throw error;
-
-      await supabase
-        .from("tenants")
-        .update({ last_stock_updated_at: new Date().toISOString(), compliance_state: "COMPLIANT_GREEN" })
-        .eq("id", ctx.tenant.id);
-
-      await supabase.from("compliance_audit_logs").insert({
-        tenant_id: ctx.tenant.id,
-        event_type: "STOCK_BATCH_UPSERT",
-        actor_user_id: ctx.userId,
-        sku_count_published: 1,
-        metadata: { brand_name: form.brand_name, batch_no: form.batch_no },
+      const res = await fetch("/api/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
       });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not save batch.");
 
       setForm(EMPTY_FORM);
       setDrawerOpen(false);
-      setFeedback("Batch saved. Net Landed PTR (Incl. GST) computed in PostgreSQL.");
+      setFeedback("Batch saved. Net Landed PTR (Incl. GST) computed.");
       await loadBatches(ctx.tenant.id);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not save batch.");
@@ -176,14 +120,10 @@ export default function InventoryPage() {
 
   const handleDelete = async (id: string) => {
     if (!ctx.tenant) return;
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("inventory_batches")
-      .delete()
-      .eq("id", id)
-      .eq("tenant_id", ctx.tenant.id);
-    if (error) {
-      setErrorMsg(error.message);
+    const res = await fetch(`/api/inventory?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      setErrorMsg(j.error || "Could not delete batch.");
       return;
     }
     await loadBatches(ctx.tenant.id);

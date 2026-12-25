@@ -23,8 +23,6 @@ const DESTINATIONS: NavDestination[] = [
   { label: "Support & Contact", hint: "Onboarding & audit questions", href: "/contact", group: "Trust" },
   { label: "Privacy Policy (DPDP 2023)", hint: "How pharmacy data is isolated", href: "/privacy", group: "Legal" },
   { label: "Terms of Service", hint: "Platform terms & obligations", href: "/terms", group: "Legal" },
-  { label: "Hospital Sample QR", hint: "Swaroop Care Hospital · PTR enabled", href: "/swaroop-hospital-kanpur", group: "Samples" },
-  { label: "Retail Sample QR", hint: "Aminabad Medicos · Rates masked", href: "/aminabad-medicos-lucknow", group: "Samples" },
   { label: "Create Pharmacy Account", hint: "3-step onboarding wizard", href: "/login?mode=signup", group: "Workspace" },
   { label: "Sign In", hint: "Owner dashboard access", href: "/login", group: "Workspace" },
   { label: "Dashboard Overview", hint: "Live status & shift toggle", href: "/dashboard", group: "Workspace" },

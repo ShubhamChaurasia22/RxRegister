@@ -1,7 +1,5 @@
-import { getSignInUrl } from "@workos-inc/authkit-nextjs";
-import { redirect } from "next/navigation";
+import { NextRequest, NextResponse } from "next/server";
 
-// Initiate login URI for WorkOS AuthKit (e.g. http://localhost:3000/sign-in)
-export async function GET() {
-  return redirect(await getSignInUrl());
+export function GET(req: NextRequest) {
+  return NextResponse.redirect(new URL("/login", req.url));
 }

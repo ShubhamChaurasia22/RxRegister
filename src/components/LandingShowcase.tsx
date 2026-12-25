@@ -120,7 +120,7 @@ export function LandingShowcase() {
   }, [heroQuery]);
 
   useEffect(() => {
-    QRCode.toDataURL(buildCanonicalQrUrl("swaroop-hospital-kanpur"), {
+    QRCode.toDataURL(buildCanonicalQrUrl("your-pharmacy"), {
       errorCorrectionLevel: "H",
       width: 240,
       margin: 1,
@@ -141,21 +141,21 @@ export function LandingShowcase() {
           <div className="mx-auto max-w-[1200px] px-5 sm:px-6">
             <FadeIn className="mx-auto max-w-[820px] text-center space-y-6">
               <p className="text-[14px] text-[#979799] tracking-[0.01em]">
-                Built for UP FSDA Circular FSDA/OC/2026-27/3208 · Hospitals &amp; Retail Chemists
+                BYOP (Bring Your Own Pharmacy) · Pan-India · Public Beta
               </p>
 
               <h1 className="font-serif-editorial text-[42px] sm:text-[64px] lg:text-[82px] leading-[1.08] tracking-[-0.025em] text-[#17191c]">
-                Pharmacy compliance,{" "}
-                <em className="italic">made quiet</em> in one scan.
+                Bring your own pharmacy,{" "}
+                <em className="italic">online &amp; compliant</em> in minutes.
               </h1>
 
-              <p className="mx-auto max-w-[54ch] text-[17px] leading-[1.45] text-[#777b86]">
-                Sync your existing Marg ERP, Busy, or Tally exports into an inspection-ready QR register. Protect retail purchase margins while giving patients and regulators instant verification.
+              <p className="mx-auto max-w-[58ch] text-[17px] leading-[1.45] text-[#777b86]">
+                Build a custom multi-page pharmacy website in English, Hindi, and your state language. Sync Marg ERP, Busy, or Tally stock into an inspection-ready QR storefront across India. Basic sites are free during Beta (advanced features may become paid later).
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <Link href="/login?mode=signup" className="btn-primary min-h-[46px] px-6 text-[16px]">
-                  Create free QR
+                  Start free in Beta
                 </Link>
                 <Link href="/demo" className="btn-secondary min-h-[46px] px-6 text-[16px]">
                   Try live demo

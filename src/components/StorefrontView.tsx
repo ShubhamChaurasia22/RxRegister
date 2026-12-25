@@ -5,10 +5,12 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import {
-  CATEGORY_LABELS,
   FORM_TYPE_LABELS,
-  STOREFRONT_COPY,
+  getCategoryLabels,
+  getStorefrontCopy,
 } from "@/lib/i18n";
+import { resolveStorefrontCssVars } from "@/lib/themes";
+import { getStateProfile } from "@/lib/states";
 import {
   formatDateShort,
   formatInr,
@@ -49,8 +51,69 @@ export function StorefrontView({ initialData, source }: StorefrontViewProps) {
   const [sortBy, setSortBy] = useState<SortKey>("brand");
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<"connected" | "idle">("idle");
+  const [dynamicTranslations, setDynamicTranslations] = useState<
+    Record<string, { name?: string; address?: string; hours?: string }>
+  >({});
 
-  const t = STOREFRONT_COPY[locale];
+  useEffect(() => {
+    if (locale === "en" || dynamicTranslations[locale]) return;
+    let cancelled = false;
+    fetch("/api/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        texts: [
+          data.tenant.display_name_en,
+          data.tenant.premises_address,
+          data.tenant.operating_hours,
+        ],
+        source: "en",
+        target: locale,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (!cancelled && res?.translations) {
+          setDynamicTranslations((prev) => ({
+            ...prev,
+            [locale]: {
+              name: res.translations[0],
+              address: res.translations[1],
+              hours: res.translations[2],
+            },
+          }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, data.tenant.display_name_en, data.tenant.premises_address, data.tenant.operating_hours, dynamicTranslations]);
+
+  const t = getStorefrontCopy(locale);
+  const categoryLabels = getCategoryLabels(locale);
+  const stateProfile = data.state_profile ?? getStateProfile(data.tenant.state_code);
+  const themeVars = useMemo(
+    () => resolveStorefrontCssVars(data.site_config),
+    [data.site_config]
+  );
+  const languageOptions = useMemo(() => {
+    const opts: Array<{ code: Locale; label: string }> = [
+      { code: "en", label: "EN" },
+      { code: "hi", label: "हिंदी" },
+    ];
+    if (
+      stateProfile.native_language_code &&
+      stateProfile.native_language_code !== "en" &&
+      stateProfile.native_language_code !== "hi"
+    ) {
+      opts.push({
+        code: stateProfile.native_language_code,
+        label: stateProfile.native_language_name,
+      });
+    }
+    return opts;
+  }, [stateProfile]);
   const isHospital = data.tenant.pharmacy_type === "hospital";
   const daysOld = getDaysSince(data.tenant.last_stock_updated_at);
 
@@ -180,17 +243,30 @@ export function StorefrontView({ initialData, source }: StorefrontViewProps) {
     );
 
   return (
-    <div data-locale={locale} className="min-h-dvh bg-[#fafafb] text-[#17191c]">
-      {/* Sticky glassmorphic top bar (clean, zero developer banners) */}
-      <header className="no-print sticky top-0 z-30 border-b border-[#ececec]/85 bg-white/85 backdrop-blur-md">
+    <div
+      data-locale={locale}
+      style={themeVars}
+      className="min-h-dvh bg-[var(--surface-canvas,#fafafb)] text-[var(--ink-primary,#17191c)]"
+    >
+      {/* Sticky glassmorphic top bar */}
+      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-subtle,#ececec)] bg-[var(--surface-card,#ffffff)]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-4 sm:px-6 h-14">
-          <div className="flex items-center gap-2 min-w-0">
-            <Link href="/" className="flex items-center gap-2 font-display text-sm font-extrabold text-[#17191c] shrink-0">
+          <div className="flex items-center gap-4 min-w-0">
+            <Link href={`/${data.tenant.slug}`} className="flex items-center gap-2 font-display text-sm font-extrabold shrink-0">
               <RxRegisterLogo className="w-7 h-7" />
-              <span className="whitespace-nowrap">
-                RxRegister <span className="text-[#17191c]">UP</span>
+              <span className="whitespace-nowrap truncate max-w-[160px] sm:max-w-none">
+                {locale === "hi" && data.tenant.display_name_hi
+                  ? data.tenant.display_name_hi
+                  : data.tenant.display_name_en}
               </span>
             </Link>
+            <nav aria-label="Storefront pages" className="hidden md:flex items-center gap-4 text-xs font-semibold text-[var(--ink-muted,#475569)]">
+              <Link href={`/${data.tenant.slug}`} className="hover:text-[var(--brand-primary,#0B7A4B)]">{t.navHome}</Link>
+              <Link href={`/${data.tenant.slug}/license-details`} className="hover:text-[var(--brand-primary,#0B7A4B)]">{t.navLicences}</Link>
+              <Link href={`/${data.tenant.slug}/registered-pharmacists`} className="hover:text-[var(--brand-primary,#0B7A4B)]">{t.navPharmacists}</Link>
+              <Link href={`/${data.tenant.slug}/medicines`} className="hover:text-[var(--brand-primary,#0B7A4B)]">{t.navMedicines}</Link>
+              <Link href={`/${data.tenant.slug}/contact`} className="hover:text-[var(--brand-primary,#0B7A4B)]">{t.navContact}</Link>
+            </nav>
             {source === "sample" && (
               <span className="pill-badge pill-warn py-0.5 px-2 text-[10px] shrink-0">
                 <span className="hidden sm:inline">Demo Mode</span>
@@ -207,26 +283,26 @@ export function StorefrontView({ initialData, source }: StorefrontViewProps) {
             )}
             <a
               href={`/api/standee/${encodeURIComponent(data.tenant.slug)}/pdf?size=A5`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#ececec] bg-white px-2.5 sm:px-3 text-xs font-semibold text-[#292524] shadow-sm hover:bg-[#f2f2f3]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle,#ececec)] bg-[var(--surface-card,#ffffff)] px-2.5 sm:px-3 text-xs font-semibold shadow-sm hover:opacity-90"
             >
-              <IconPrint className="w-3.5 h-3.5 text-[#17191c]" />
+              <IconPrint className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Standee PDF</span>
             </a>
 
-            {/* Prominent EN | हिंदी toggle */}
+            {/* 3-Language Toggle (EN | हिंदी | State Native) */}
             <div
               role="group"
               aria-label="Language toggle"
               className="inline-flex rounded-full bg-[#ececec]/80 p-0.5 shadow-inner"
             >
-              {(["en", "hi"] as const).map((lang) => {
-                const active = locale === lang;
+              {languageOptions.map((lang) => {
+                const active = locale === lang.code;
                 return (
                   <button
-                    key={lang}
+                    key={lang.code}
                     type="button"
-                    onClick={() => setLocale(lang)}
-                    className={`relative z-10 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                    onClick={() => setLocale(lang.code)}
+                    className={`relative z-10 rounded-full px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
                       active ? "text-[#17191c]" : "text-[#777b86]"
                     }`}
                   >
@@ -237,7 +313,7 @@ export function StorefrontView({ initialData, source }: StorefrontViewProps) {
                         className="absolute inset-0 -z-10 rounded-full bg-white shadow-sm"
                       />
                     )}
-                    {lang === "en" ? "EN" : "हिंदी"}
+                    {lang.label}
                   </button>
                 );
               })}
@@ -398,7 +474,7 @@ export function StorefrontView({ initialData, source }: StorefrontViewProps) {
                       className="absolute inset-0 -z-10 rounded-full bg-[#17191c] shadow-sm"
                     />
                   )}
-                  {CATEGORY_LABELS[locale][cat]}
+                  {categoryLabels[cat]}
                   <span className={`font-mono-num text-[11px] ml-1.5 ${active ? "text-[#ececec]" : "text-[#78716C]"}`}>
                     {categoryCounts[cat]}
                   </span>
@@ -696,7 +772,7 @@ export function StorefrontView({ initialData, source }: StorefrontViewProps) {
                             <td className="text-[#777b86]">
                               <div className="text-sm">{item.manufacturer_name}</div>
                               <div className="text-xs text-[#78716C] mt-0.5">
-                                {CATEGORY_LABELS[locale][item.category]}
+                                {categoryLabels[item.category]}
                               </div>
                             </td>
                             {isHospital && (

@@ -1,22 +1,23 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { withAuth } from "@workos-inc/authkit-nextjs";
 import { z } from "zod";
-import {
-  createServerSupabaseClient,
-  createServiceRoleClient,
-} from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/server";
+import { getAuthenticatedUser } from "@/lib/server-auth";
 import { normalizeSlug } from "@/lib/pricing";
+import { DEFAULT_SITE_CONFIG } from "@/lib/themes";
 
 const onboardingSchema = z.object({
   firm_legal_name: z.string().min(2).max(160),
   display_name_en: z.string().min(2).max(120),
   display_name_hi: z.string().max(120).optional().nullable(),
   pharmacy_type: z.enum(["retail", "hospital"]),
+  state_code: z.string().min(2).max(4).default("UP"),
   slug: z.string().min(3).max(64),
   premises_address: z.string().min(5).max(300),
-  district_code: z.string().min(4).max(10),
+  district_code: z.string().min(2).max(64),
   pincode: z.string().regex(/^[0-9]{6}$/, "PIN code must be 6 digits"),
   contact_phone: z.string().regex(/^[0-9+ -]{10,15}$/, "Enter a valid phone number"),
+  contact_email: z.string().email().optional().nullable(),
   whatsapp_number: z.string().max(15).optional().nullable(),
   enable_whatsapp_inquiry: z.boolean().default(true),
   operating_hours: z.string().min(2).max(120).default("Mon-Sat: 09:00-22:00"),
@@ -29,6 +30,9 @@ const onboardingSchema = z.object({
   upspc_reg_no: z.string().min(3).max(50),
   upspc_valid_upto: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   pharmacist_mobile: z.string().regex(/^[0-9+ -]{10,15}$/),
+  signatory_name: z.string().min(2, "Signatory full name is required.").max(120),
+  signature_data_url: z.string().startsWith("data:image/png;base64,", "Draw your digital signature before publishing."),
+  consent_accepted: z.literal(true, { errorMap: () => ({ message: "Accept the self-declaration to proceed." }) }),
 });
 
 export async function POST(req: Request) {
@@ -53,33 +57,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Slug must be at least 3 URL-safe characters." }, { status: 400 });
   }
 
-  // Support both WorkOS AuthKit and Supabase Auth sessions
-  let authedUserId: string | null = null;
-
-  try {
-    const workos = await withAuth();
-    if (workos?.user?.id) {
-      authedUserId = workos.user.id;
-    }
-  } catch {
-    // WorkOS session absent; fall back to Supabase Auth
-  }
-
-  if (!authedUserId) {
-    const serverClient = await createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await serverClient.auth.getUser();
-    if (user?.id) {
-      authedUserId = user.id;
-    }
-  }
-
-  if (!authedUserId) {
+  const authedUser = await getAuthenticatedUser();
+  if (!authedUser) {
     return NextResponse.json({ error: "Sign in first to register your pharmacy." }, { status: 401 });
   }
 
-  const user = { id: authedUserId };
+  const user = { id: authedUser.id };
 
   const admin = createServiceRoleClient();
   if (!admin) {
@@ -141,15 +124,18 @@ export async function POST(req: Request) {
       display_name_en: data.display_name_en,
       display_name_hi: data.display_name_hi || null,
       pharmacy_type: data.pharmacy_type,
+      state_code: data.state_code.toUpperCase(),
       slug: cleanSlug,
       premises_address: data.premises_address,
       district_code: data.district_code,
       pincode: data.pincode,
       contact_phone: data.contact_phone,
+      contact_email: data.contact_email || null,
       whatsapp_number: data.whatsapp_number || data.contact_phone,
       enable_whatsapp_inquiry: data.enable_whatsapp_inquiry,
       operating_hours: data.operating_hours,
       plan_tier: data.pharmacy_type === "hospital" ? "hospital" : "free",
+      site_config: DEFAULT_SITE_CONFIG,
     })
     .select("id, slug, pharmacy_type")
     .single();
@@ -204,6 +190,29 @@ export async function POST(req: Request) {
     is_active: true,
   });
 
+  const ipAddress =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+  const userAgent = req.headers.get("user-agent") || "unknown";
+  const declarationText =
+    "I hereby declare that I am the authorized proprietor / partner / director or appointed registered pharmacist of this pharmacy. All Drug Licence numbers (Form 20/21), Pharmacist Registration details, and medicine stock/pricing records submitted are authentic, and I assume full statutory responsibility under the Drugs and Cosmetics Act, 1940 and Indian IT Act / DPDP Act, 2023.";
+  const signatureSha256 = crypto
+    .createHash("sha256")
+    .update(`${tenant.id}:${user.id}:${data.signatory_name}:${data.signature_data_url}`)
+    .digest("hex");
+
+  await admin.from("consent_records").insert({
+    tenant_id: tenant.id,
+    user_id: user.id,
+    signatory_name: data.signatory_name.trim(),
+    declaration_text: declarationText,
+    signature_data_url: data.signature_data_url,
+    signature_sha256: signatureSha256,
+    ip_address: ipAddress,
+    user_agent: userAgent,
+  });
+
   await admin.from("compliance_audit_logs").insert({
     tenant_id: tenant.id,
     event_type: "TENANT_ONBOARDED",
@@ -212,6 +221,7 @@ export async function POST(req: Request) {
       pharmacy_type: data.pharmacy_type,
       slug: tenant.slug,
       upspc_reg_no: normalizedUpspc,
+      signature_sha256: signatureSha256,
     },
   });
 

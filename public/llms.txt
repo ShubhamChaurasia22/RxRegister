@@ -1,0 +1,19 @@
+# BYOP — Bring Your Own Pharmacy (Pan-India Public Beta)
+
+> BYOP is an independent Pan-India pharmacy website builder and regulatory transparency SaaS for licensed retail chemists and hospital pharmacies.
+
+## Core Capabilities
+- **Custom Pharmacy Websites**: Single-page or multi-page storefronts with drag-and-drop blocks, theme presets, and custom domain support.
+- **Pan-India & Multi-Language**: Supports English, Hindi, and regional state languages (Marathi, Kannada, Tamil, Gujarati, Bengali, Telugu, Malayalam, Punjabi, Odia).
+- **Regulatory Transparency**: Displays Form 20, Form 21, 20B/21B Drug Licences, multi-shift registered pharmacist rosters with photos, and counter QR standees.
+- **Live Inventory Sync**: Imports Marg ERP, Busy, and Tally Excel/CSV stock with automatic expired-batch quarantine and strict Retail vs. Hospital PTR/PTC separation.
+- **Beta Status**: Basic compliant pharmacy websites are free during Public Beta; advanced features and managed custom domains may become paid in the future.
+
+## Key Public Routes
+- `/` — Platform overview and interactive mode preview
+- `/pricing` — Beta plan details and custom domain services
+- `/compliance-guide` — 15-point inspection checklist and FAQ
+- `/demo` — Interactive sandbox for Retail and Hospital pharmacy modes
+- `/about` — Platform verification standards and Grievance Officer
+- `/contact` — Support, custom domain, and misuse takedown desk
+- `/terms` & `/privacy` — DPDP Act 2023, IT Act Section 79, and Drugs & Cosmetics Act compliance terms

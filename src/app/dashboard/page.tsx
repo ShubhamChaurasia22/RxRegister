@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
 import { useTenantContext } from "@/lib/use-tenant-context";
-import { createClient } from "@/lib/supabase/client";
 import {
   buildCanonicalQrUrl,
   formatDateShort,
@@ -35,6 +34,7 @@ interface PharmacistRow {
   qualification: string;
   upspc_reg_no: string;
   upspc_valid_upto: string;
+  photo_url?: string | null;
   is_on_duty: boolean;
   is_primary: boolean;
 }
@@ -49,36 +49,19 @@ export default function DashboardOverviewPage() {
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [typeBusy, setTypeBusy] = useState(false);
 
-  const loadDetails = async (tenantId: string) => {
-    const supabase = createClient();
-    const [bRes, eRes, lRes, pRes] = await Promise.all([
-      supabase
-        .from("inventory_batches")
-        .select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenantId)
-        .eq("is_expired_quarantined", false),
-      supabase
-        .from("inventory_batches")
-        .select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenantId)
-        .eq("is_expired_quarantined", true),
-      supabase
-        .from("drug_licences")
-        .select("id, form_type, licence_number, expiry_date, verification_status")
-        .eq("tenant_id", tenantId)
-        .order("form_type"),
-      supabase
-        .from("pharmacists")
-        .select("id, full_name, qualification, upspc_reg_no, upspc_valid_upto, is_on_duty, is_primary")
-        .eq("tenant_id", tenantId)
-        .eq("is_active", true)
-        .order("is_on_duty", { ascending: false }),
-    ]);
-
-    setBatchCount(bRes.count ?? 0);
-    setExpiredCount(eRes.count ?? 0);
-    setLicences((lRes.data as LicenceRow[]) ?? []);
-    setPharmacists((pRes.data as PharmacistRow[]) ?? []);
+  const loadDetails = async (_tenantId: string) => {
+    const res = await fetch("/api/dashboard/overview", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      batchCount?: number;
+      expiredCount?: number;
+      licences?: LicenceRow[];
+      pharmacists?: PharmacistRow[];
+    };
+    setBatchCount(data.batchCount ?? 0);
+    setExpiredCount(data.expiredCount ?? 0);
+    setLicences(data.licences ?? []);
+    setPharmacists(data.pharmacists ?? []);
   };
 
   useEffect(() => {
@@ -89,12 +72,12 @@ export default function DashboardOverviewPage() {
     setShiftBusyId(pharmacistId);
     setActionMsg(null);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("toggle_pharmacist_shift", {
-        p_pharmacist_id: pharmacistId,
-        p_action: action,
+      const res = await fetch("/api/dashboard/overview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_shift", pharmacistId, shiftAction: action }),
       });
-      if (error) throw error;
+      if (!res.ok) throw new Error("Could not update shift.");
       if (ctx.tenant) await loadDetails(ctx.tenant.id);
       setActionMsg("On-duty pharmacist updated. Public QR page refreshes automatically.");
     } catch (err) {
@@ -104,17 +87,35 @@ export default function DashboardOverviewPage() {
     }
   };
 
+  const handleOverviewPhotoUpload = async (pharmacistId: string, file: File | undefined) => {
+    if (!file) return;
+    setActionMsg(null);
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("pharmacistId", pharmacistId);
+    const res = await fetch("/api/compliance/photo", { method: "POST", body: fd });
+    const json = (await res.json().catch(() => ({}))) as { photoUrl?: string; error?: string };
+    if (res.ok && json.photoUrl) {
+      setPharmacists((prev) =>
+        prev.map((p) => (p.id === pharmacistId ? { ...p, photo_url: json.photoUrl! } : p))
+      );
+      setActionMsg("Pharmacist photo uploaded and synced to your live website.");
+    } else {
+      setActionMsg(json.error || "Could not upload pharmacist photo.");
+    }
+  };
+
   const handleSwitchPharmacyType = async (nextType: "retail" | "hospital") => {
     if (!ctx.tenant || ctx.tenant.pharmacy_type === nextType) return;
     setTypeBusy(true);
     setActionMsg(null);
     try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("tenants")
-        .update({ pharmacy_type: nextType })
-        .eq("id", ctx.tenant.id);
-      if (error) throw error;
+      const res = await fetch("/api/dashboard/overview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "switch_pharmacy_type", pharmacyType: nextType }),
+      });
+      if (!res.ok) throw new Error("Could not switch pharmacy mode.");
       await ctx.refresh();
       setActionMsg(
         nextType === "hospital"
@@ -241,7 +242,7 @@ export default function DashboardOverviewPage() {
                 <IconStampCheck className="w-4 h-4 text-[#17191c]" />
               </div>
               <div className="text-xl text-[#17191c] capitalize">
-                {ctx.authProvider === "workos" ? "WorkOS AuthKit" : "Supabase Auth"}
+                Encrypted Session
               </div>
               <div className="text-[12px] text-[#979799] truncate">
                 {ctx.userEmail ?? "Signed in"}
@@ -299,9 +300,7 @@ export default function DashboardOverviewPage() {
                 Start pharmacy onboarding or preview sample QR pages
               </div>
               <p className="text-[13.5px] text-[#5d2a1a]/85">
-                {ctx.authProvider === "workos"
-                  ? "Signed in via WorkOS AuthKit. Every dashboard tool below is ready to explore while you link your pharmacy premises."
-                  : "Complete onboarding to bind your Form 20/21 licences and publish your permanent QR URL."}
+                Complete onboarding to bind your Form 20/21 licences and publish your permanent QR URL.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -457,18 +456,40 @@ export default function DashboardOverviewPage() {
               ) : (
                 pharmacists.map((ph) => (
                   <div key={ph.id} className="p-5 flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-sm text-[#17191c]">{ph.full_name}</span>
-                        {ph.is_on_duty && (
-                          <span className="pill-badge pill-ok">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#5d2a1a]" />
-                            On duty
-                          </span>
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="h-12 w-12 shrink-0 rounded-full overflow-hidden bg-[#fbe1d1] text-[#5d2a1a] flex items-center justify-center text-xs font-semibold border border-slate-200">
+                        {ph.photo_url ? (
+                          <img src={ph.photo_url} alt={ph.full_name} className="h-full w-full object-cover" />
+                        ) : (
+                          ph.full_name.slice(0, 2).toUpperCase()
                         )}
                       </div>
-                      <div className="text-xs text-slate-500 mt-1">
-                        {ph.qualification} · <span className="font-mono-num">{ph.upspc_reg_no}</span> · valid {formatDateShort(ph.upspc_valid_upto)}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-sm text-[#17191c]">{ph.full_name}</span>
+                          {ph.is_on_duty && (
+                            <span className="pill-badge pill-ok">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#5d2a1a]" />
+                              On duty
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500 mt-1">
+                          {ph.qualification} · <span className="font-mono-num">{ph.upspc_reg_no}</span> · valid {formatDateShort(ph.upspc_valid_upto)}
+                        </div>
+                        <label
+                          htmlFor={`ov-photo-${ph.id}`}
+                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#5d2a1a] hover:underline cursor-pointer"
+                        >
+                          {ph.photo_url ? "Change photo" : "Upload photo"}
+                          <input
+                            id={`ov-photo-${ph.id}`}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="sr-only"
+                            onChange={(e) => handleOverviewPhotoUpload(ph.id, e.target.files?.[0])}
+                          />
+                        </label>
                       </div>
                     </div>
                     {/* Interactive Toggle Switch */}

@@ -85,7 +85,7 @@ export function getDaysSince(iso: string): number {
 export function getPublicBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (configured) return configured.replace(/\/+$/, "");
-  return "http://localhost:3000";
+  return "https://byop-beige.vercel.app";
 }
 
 export function buildCanonicalQrUrl(slug: string): string {

@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { useTenantContext } from "@/lib/use-tenant-context";
-import { createClient } from "@/lib/supabase/client";
 import { formatDateShort, formatIstDateTime, getDaysSince } from "@/lib/pricing";
 import { escapeCsvCell } from "@/lib/security";
 import { type FieldErrors, validatePharmacistForm } from "@/lib/validation";
@@ -55,16 +54,19 @@ interface LocalPharmacist {
   is_on_duty: boolean;
   otp_verified: boolean;
   photo_url: string | null;
+  shift_label?: string | null;
+  shift_timing?: string | null;
 }
 
 interface LicenceDoc {
   id: string;
-  kind: "form_20" | "form_21" | "form_20b" | "counter_qr_photo";
+  kind: "form_20" | "form_21" | "form_20b" | "qr_standee_logo";
   label: string;
   required: boolean;
   number: string;
   validUpto: string;
   fileName: string | null;
+  fileUrl?: string | null;
   uploadedAt: string | null;
   status: "missing" | "self_declared" | "verified";
 }
@@ -78,6 +80,7 @@ const INITIAL_DOCS: LicenceDoc[] = [
     number: "",
     validUpto: "",
     fileName: null,
+    fileUrl: null,
     uploadedAt: null,
     status: "missing",
   },
@@ -89,6 +92,7 @@ const INITIAL_DOCS: LicenceDoc[] = [
     number: "",
     validUpto: "",
     fileName: null,
+    fileUrl: null,
     uploadedAt: null,
     status: "missing",
   },
@@ -100,17 +104,19 @@ const INITIAL_DOCS: LicenceDoc[] = [
     number: "",
     validUpto: "",
     fileName: null,
+    fileUrl: null,
     uploadedAt: null,
     status: "missing",
   },
   {
     id: "doc-qr",
-    kind: "counter_qr_photo",
-    label: "Counter QR Standee Placement Photo",
-    required: true,
-    number: "Check #1",
+    kind: "qr_standee_logo",
+    label: "Shop Logo for QR Standee (Optional)",
+    required: false,
+    number: "Auto-Generated QR",
     validUpto: "",
     fileName: null,
+    fileUrl: null,
     uploadedAt: null,
     status: "missing",
   },
@@ -130,6 +136,9 @@ export default function CompliancePage() {
   const [expandedPoint, setExpandedPoint] = useState<number | null>(1);
   const [checkFilter, setCheckFilter] = useState<"all" | "remaining" | "passed">("all");
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [batchCount, setBatchCount] = useState(0);
+  const [categoryCount, setCategoryCount] = useState(0);
   const [lastAttestedAt, setLastAttestedAt] = useState<string>(() => new Date().toISOString());
 
   // Pharmacist roster + passport photo state
@@ -139,6 +148,8 @@ export default function CompliancePage() {
   const [newPhUpspc, setNewPhUpspc] = useState("");
   const [newPhExp, setNewPhExp] = useState("2028-12-31");
   const [newPhMobile, setNewPhMobile] = useState("");
+  const [newPhShiftLabel, setNewPhShiftLabel] = useState("Morning Shift");
+  const [newPhShiftTiming, setNewPhShiftTiming] = useState("08:00 AM - 04:00 PM");
   const [newPhPhoto, setNewPhPhoto] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [phErrors, setPhErrors] = useState<FieldErrors>({});
@@ -172,16 +183,70 @@ export default function CompliancePage() {
     setLogs((prev) => [entry, ...prev]);
   };
 
-  const loadLogs = async (tenantId: string) => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from("compliance_audit_logs")
-      .select("id, event_type, sku_count_published, metadata, created_at")
-      .eq("tenant_id", tenantId)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (data && data.length > 0) {
-      setLogs(data as AuditLogRow[]);
+  const loadLogs = async (_tenantId: string) => {
+    try {
+      const res = await fetch("/api/compliance", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        logs?: AuditLogRow[];
+        pharmacists?: LocalPharmacist[];
+        licences?: Array<{
+          form_type: string;
+          licence_number: string;
+          expiry_date: string;
+          verification_status: string;
+          document_storage_path: string | null;
+          created_at: string;
+        }>;
+        batchCount?: number;
+        categoryCount?: number;
+        logoUrl?: string | null;
+      };
+      if (data.logs && data.logs.length > 0) {
+        setLogs(data.logs);
+      }
+      if (data.pharmacists) {
+        setPharmacists(data.pharmacists);
+      }
+      if (typeof data.batchCount === "number") setBatchCount(data.batchCount);
+      if (typeof data.categoryCount === "number") setCategoryCount(data.categoryCount);
+
+      setDocs((prev) =>
+        prev.map((doc) => {
+          if (doc.kind === "qr_standee_logo") {
+            if (data.logoUrl) {
+              return {
+                ...doc,
+                fileUrl: data.logoUrl,
+                fileName: data.logoUrl.split("/").pop() || "shop-logo.png",
+                status: "verified",
+              };
+            }
+            return doc;
+          }
+          const matched = (data.licences ?? []).find((l) => l.form_type === doc.kind);
+          if (!matched) return doc;
+          const fileUrl = matched.document_storage_path;
+          const fileName = fileUrl ? fileUrl.split("/").pop() || `${doc.kind}.pdf` : null;
+          const status =
+            matched.verification_status === "verified"
+              ? "verified"
+              : fileUrl
+              ? "self_declared"
+              : "missing";
+          return {
+            ...doc,
+            number: matched.licence_number || doc.number,
+            validUpto: matched.expiry_date || doc.validUpto,
+            fileUrl,
+            fileName,
+            uploadedAt: fileUrl ? matched.created_at : doc.uploadedAt,
+            status,
+          };
+        })
+      );
+    } finally {
+      setLoadingData(false);
     }
   };
 
@@ -189,11 +254,13 @@ export default function CompliancePage() {
     if (ctx.tenant?.id) {
       loadLogs(ctx.tenant.id);
       setLastAttestedAt(ctx.tenant.last_stock_updated_at);
+    } else if (!ctx.loading) {
+      setLoadingData(false);
     }
-  }, [ctx.tenant?.id, ctx.tenant?.last_stock_updated_at]);
+  }, [ctx.tenant?.id, ctx.tenant?.last_stock_updated_at, ctx.loading]);
 
-  // Passport photo upload with validation (FSDA-07)
-  const handlePhotoSelect = (file: File | undefined) => {
+  // Passport photo upload with validation (FSDA-07) -> uploads to Supabase Storage
+  const handlePhotoSelect = async (file: File | undefined, targetPharmacistId?: string) => {
     setPhotoError(null);
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
@@ -204,36 +271,88 @@ export default function CompliancePage() {
       setPhotoError("Photo must be under 2 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setNewPhPhoto(reader.result);
-    };
-    reader.readAsDataURL(file);
+    const fd = new FormData();
+    fd.append("file", file);
+    if (targetPharmacistId) {
+      fd.append("pharmacistId", targetPharmacistId);
+    }
+    const res = await fetch("/api/compliance/photo", { method: "POST", body: fd });
+    const json = (await res.json().catch(() => ({}))) as { photoUrl?: string; error?: string };
+    if (res.ok && json.photoUrl) {
+      if (targetPharmacistId) {
+        setPharmacists((prev) =>
+          prev.map((p) => (p.id === targetPharmacistId ? { ...p, photo_url: json.photoUrl! } : p))
+        );
+        showToast("Pharmacist photo updated and synced to your live website.");
+      } else {
+        setNewPhPhoto(json.photoUrl);
+      }
+    } else {
+      setPhotoError(json.error || "Could not upload photo.");
+    }
   };
 
-  // Document vault file attach
-  const handleDocUpload = (docId: string, file: File | undefined) => {
+  // Document vault file upload -> persisted to Supabase Storage + drug_licences / tenants
+  const handleDocUpload = async (docId: string, file: File | undefined) => {
     setDocError(null);
     if (!file) return;
-    const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+    const targetDoc = docs.find((d) => d.id === docId);
+    if (!targetDoc) return;
+
+    const allowed =
+      targetDoc.kind === "qr_standee_logo"
+        ? ["image/jpeg", "image/png", "image/webp", "image/svg+xml"]
+        : ["application/pdf", "image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) {
-      setDocError("Upload PDF, JPG, PNG, or WebP files only.");
+      setDocError(
+        targetDoc.kind === "qr_standee_logo"
+          ? "Upload PNG, JPG, WebP, or SVG for your shop logo."
+          : "Upload PDF, JPG, PNG, or WebP files only."
+      );
       return;
     }
     if (file.size > MAX_DOC_BYTES) {
       setDocError("Document must be under 5 MB.");
       return;
     }
+
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("kind", targetDoc.kind);
+    if (targetDoc.number) fd.append("licenceNumber", targetDoc.number);
+    if (targetDoc.validUpto) fd.append("validUpto", targetDoc.validUpto);
+
+    const res = await fetch("/api/compliance/document", { method: "POST", body: fd });
+    const json = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      fileUrl?: string;
+      fileName?: string;
+    };
+    if (!res.ok || !json.fileUrl) {
+      setDocError(json.error || "Could not upload document.");
+      return;
+    }
+
     const nowIso = new Date().toISOString();
     setDocs((prev) =>
       prev.map((d) =>
         d.id === docId
-          ? { ...d, fileName: file.name, uploadedAt: nowIso, status: "self_declared" }
+          ? {
+              ...d,
+              fileName: json.fileName || file.name,
+              fileUrl: json.fileUrl,
+              uploadedAt: nowIso,
+              status: targetDoc.kind === "qr_standee_logo" ? "verified" : "self_declared",
+            }
           : d
       )
     );
-    appendLocalAudit("DOCUMENT_UPLOADED", { doc_id: docId, file_name: file.name });
-    showToast(`Attached ${file.name}. Status: Self-Declared (pending KYC review).`);
+    appendLocalAudit("DOCUMENT_UPLOADED", { doc_id: docId, file_name: file.name, file_url: json.fileUrl });
+    showToast(
+      targetDoc.kind === "qr_standee_logo"
+        ? "Shop logo saved and applied to your QR standee & website."
+        : `Saved ${file.name} to your compliance vault.`
+    );
   };
 
   const handleAddPharmacist = async (e: React.FormEvent) => {
@@ -258,28 +377,35 @@ export default function CompliancePage() {
       return;
     }
 
-    // Save to Supabase when live tenant exists
+    // Save via server API when live tenant exists
+    let createdId = `ph-${Date.now()}`;
     if (ctx.tenant) {
-      const supabase = createClient();
-      const { error } = await supabase.from("pharmacists").insert({
-        tenant_id: ctx.tenant.id,
-        full_name: newPhName.trim(),
-        qualification: newPhQual,
-        upspc_reg_no: normalizedUpspc,
-        upspc_valid_upto: newPhExp,
-        mobile_number: newPhMobile.trim(),
-        is_primary: pharmacists.length === 0,
-        is_on_duty: pharmacists.length === 0,
-        is_active: true,
+      const res = await fetch("/api/compliance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: newPhName.trim(),
+          qualification: newPhQual,
+          upspc_reg_no: normalizedUpspc,
+          upspc_valid_upto: newPhExp,
+          mobile_number: newPhMobile.trim(),
+          photo_url: newPhPhoto,
+          shift_label: newPhShiftLabel.trim() || "General Shift",
+          shift_timing: newPhShiftTiming.trim() || "09:00 AM - 09:00 PM",
+          is_primary: pharmacists.length === 0,
+          is_on_duty: pharmacists.length === 0,
+        }),
       });
-      if (error) {
-        showToast(error.message);
+      const j = (await res.json().catch(() => ({}))) as { error?: string; id?: string };
+      if (!res.ok) {
+        showToast(j.error || "Could not add pharmacist.");
         return;
       }
+      if (j.id) createdId = j.id;
     }
 
     const added: LocalPharmacist = {
-      id: `ph-${Date.now()}`,
+      id: createdId,
       full_name: newPhName.trim(),
       qualification: newPhQual,
       upspc_reg_no: normalizedUpspc,
@@ -288,6 +414,8 @@ export default function CompliancePage() {
       is_on_duty: pharmacists.length === 0,
       otp_verified: false,
       photo_url: newPhPhoto,
+      shift_label: newPhShiftLabel.trim() || "General Shift",
+      shift_timing: newPhShiftTiming.trim() || "09:00 AM - 09:00 PM",
     };
     setPharmacists((prev) => [added, ...prev]);
     appendLocalAudit("PHARMACIST_ADDED", {
@@ -304,19 +432,47 @@ export default function CompliancePage() {
     showToast("Pharmacist added to roster with passport photo preview.");
   };
 
-  const handleToggleDuty = (phId: string) => {
-    setPharmacists((prev) =>
-      prev.map((p) => ({
-        ...p,
-        is_on_duty: p.id === phId ? !p.is_on_duty : false,
-      }))
-    );
+  const handleToggleDuty = async (phId: string) => {
     const target = pharmacists.find((p) => p.id === phId);
+    const nextDuty = !(target?.is_on_duty ?? false);
+    setPharmacists((prev) =>
+      prev.map((p) => (p.id === phId ? { ...p, is_on_duty: nextDuty } : p))
+    );
+    if (ctx.tenant) {
+      await fetch("/api/compliance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pharmacistId: phId, is_on_duty: nextDuty }),
+      });
+    }
     appendLocalAudit("PHARMACIST_SHIFT_SWAP", {
       pharmacist: target?.full_name ?? phId,
       upspc_reg_no: target?.upspc_reg_no ?? "",
+      is_on_duty: nextDuty,
     });
-    showToast("On-duty pharmacist updated for public QR preview.");
+    showToast("On-duty pharmacist status updated for public QR & website.");
+  };
+
+  const handleRemovePharmacist = async (phId: string) => {
+    const target = pharmacists.find((p) => p.id === phId);
+    if (ctx.tenant) {
+      const res = await fetch("/api/compliance", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pharmacistId: phId }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(j.error || "Could not remove pharmacist.");
+        return;
+      }
+    }
+    setPharmacists((prev) => prev.filter((p) => p.id !== phId));
+    appendLocalAudit("PHARMACIST_REMOVED", {
+      pharmacist: target?.full_name ?? phId,
+      upspc_reg_no: target?.upspc_reg_no ?? "",
+    });
+    showToast("Pharmacist removed from active roster.");
   };
 
   const handleConfirmUnchanged = () => {
@@ -370,23 +526,57 @@ export default function CompliancePage() {
     showToast("Exported formula-safe audit CSV.");
   };
 
-  const completedCount = Object.values(checked).filter(Boolean).length;
-  const pct = Math.round((completedCount / FSDA_INSPECTION_POINTS.length) * 100);
   const daysOld = getDaysSince(lastAttestedAt);
   const daysLeft = Math.max(0, Math.ceil(7 - daysOld));
   const missingDocsCount = docs.filter((d) => d.required && !d.fileName).length;
   const onDutyPharmacist = pharmacists.find((p) => p.is_on_duty) ?? null;
 
+  // Auto-evaluate 15 inspection checkpoints from real uploaded/onboarded data
+  const autoChecked = useMemo<Record<number, boolean>>(() => {
+    const f20 = docs.find((d) => d.kind === "form_20");
+    const f21 = docs.find((d) => d.kind === "form_21");
+    const hasBothScans = Boolean((f20?.fileName || f20?.fileUrl) && (f21?.fileName || f21?.fileUrl));
+    const hasBothNumbers = Boolean(f20?.number && f21?.number);
+    const isHospital = ctx.tenant?.pharmacy_type === "hospital";
+    return {
+      1: Boolean(ctx.tenant?.slug),
+      2: Boolean(ctx.tenant?.slug && ctx.tenant?.is_public_active !== false),
+      3: Boolean(ctx.tenant?.firm_legal_name && hasBothNumbers),
+      4: hasBothScans || hasBothNumbers,
+      5: Boolean(ctx.tenant?.premises_address),
+      6: Boolean(onDutyPharmacist),
+      7: Boolean(onDutyPharmacist?.photo_url),
+      8: batchCount > 0 && daysOld <= 7,
+      9: batchCount > 0,
+      10: isHospital ? categoryCount >= 4 : true,
+      11: batchCount > 0,
+      12: isHospital ? batchCount > 0 : true,
+      13: Boolean(ctx.tenant?.slug),
+      14: Boolean(f20?.fileName || f20?.fileUrl),
+      15: logs.length > 0 || batchCount > 0,
+    };
+  }, [ctx.tenant, docs, onDutyPharmacist, batchCount, categoryCount, daysOld, logs.length]);
+
+  const completedCount = FSDA_INSPECTION_POINTS.filter(
+    (p) => Boolean(autoChecked[p.id] || checked[p.id])
+  ).length;
+  const pct = Math.round((completedCount / FSDA_INSPECTION_POINTS.length) * 100);
+
   const filteredChecks = useMemo(
     () =>
-      FSDA_INSPECTION_POINTS.map((point) => ({ point, done: Boolean(checked[point.id]) })).filter((item) =>
+      FSDA_INSPECTION_POINTS.map((point) => ({
+        point,
+        autoDone: Boolean(autoChecked[point.id]),
+        done: Boolean(autoChecked[point.id] || checked[point.id]),
+      })).filter((item) =>
         checkFilter === "all" ? true : checkFilter === "passed" ? item.done : !item.done
       ),
-    [checked, checkFilter]
+    [autoChecked, checked, checkFilter]
   );
 
-  // Active live alerts derived from real state
+  // Active live alerts derived from real state (suppressed while loading to avoid flash)
   const alerts = useMemo(() => {
+    if (loadingData) return [];
     const list: Array<{ level: "warn" | "ok"; title: string; detail: string; targetTab: ComplianceTab }> = [];
     if (!onDutyPharmacist) {
       list.push({
@@ -407,7 +597,7 @@ export default function CompliancePage() {
       list.push({
         level: "warn",
         title: `${missingDocsCount} required document(s) missing`,
-        detail: "Upload Form 20, Form 21, and Counter QR placement photo to pass field audit.",
+        detail: "Upload Form 20 and Form 21 licence scans to pass field audit.",
         targetTab: "documents",
       });
     }
@@ -471,6 +661,21 @@ export default function CompliancePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2 no-print">
+            <a href="/api/account/export" className="btn-secondary min-h-[40px] px-4 text-[13.5px]">
+              DPDP Export (JSON)
+            </a>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm("Take your public pharmacy QR website offline immediately?")) return;
+                const res = await fetch("/api/account/deactivate", { method: "POST" });
+                const j = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+                showToast(j.message || j.error || "Could not deactivate storefront.");
+              }}
+              className="btn-secondary min-h-[40px] px-4 text-[13.5px] text-[#5d2a1a]"
+            >
+              Deactivate Site
+            </button>
             <button type="button" onClick={handleExportCsv} className="btn-secondary min-h-[40px] px-4 text-[13.5px]">
               Export CSV
             </button>
@@ -586,23 +791,39 @@ export default function CompliancePage() {
                   <div className="grid grid-cols-2 gap-3 text-[13px]">
                     <div className="rounded-[14px] bg-white p-3">
                       <div className="text-[11px] text-[#979799]">Checklist</div>
-                      <div className="font-mono-num text-[20px] text-[#17191c]">{pct}%</div>
+                      {loadingData ? (
+                        <div className="mt-1.5 h-6 w-12 rounded-md bg-[#f2f2f3] animate-pulse" />
+                      ) : (
+                        <div className="font-mono-num text-[20px] text-[#17191c]">{pct}%</div>
+                      )}
                     </div>
                     <div className="rounded-[14px] bg-white p-3">
                       <div className="text-[11px] text-[#979799]">Docs uploaded</div>
-                      <div className="font-mono-num text-[20px] text-[#17191c]">
-                        {docs.filter((d) => d.fileName).length}/{docs.length}
-                      </div>
+                      {loadingData ? (
+                        <div className="mt-1.5 h-6 w-12 rounded-md bg-[#f2f2f3] animate-pulse" />
+                      ) : (
+                        <div className="font-mono-num text-[20px] text-[#17191c]">
+                          {docs.filter((d) => d.fileName).length}/{docs.length}
+                        </div>
+                      )}
                     </div>
                     <div className="rounded-[14px] bg-white p-3">
                       <div className="text-[11px] text-[#979799]">On-duty photo</div>
-                      <div className="text-[14px] font-medium text-[#17191c] mt-1">
-                        {onDutyPharmacist?.photo_url ? "Ready" : "Missing"}
-                      </div>
+                      {loadingData ? (
+                        <div className="mt-1.5 h-5 w-16 rounded-md bg-[#f2f2f3] animate-pulse" />
+                      ) : (
+                        <div className="text-[14px] font-medium text-[#17191c] mt-1">
+                          {onDutyPharmacist?.photo_url ? "Ready" : "Missing"}
+                        </div>
+                      )}
                     </div>
                     <div className="rounded-[14px] bg-white p-3">
                       <div className="text-[11px] text-[#979799]">Audit events</div>
-                      <div className="font-mono-num text-[20px] text-[#17191c]">{logs.length}</div>
+                      {loadingData ? (
+                        <div className="mt-1.5 h-6 w-10 rounded-md bg-[#f2f2f3] animate-pulse" />
+                      ) : (
+                        <div className="font-mono-num text-[20px] text-[#17191c]">{logs.length}</div>
+                      )}
                     </div>
                   </div>
                   {lastJobRunAt && (
@@ -617,33 +838,46 @@ export default function CompliancePage() {
               <section className="space-y-3">
                 <h2 className="font-serif-editorial text-[26px] text-[#17191c]">Active alerts</h2>
                 <div className="grid gap-3 md:grid-cols-2">
-                  {alerts.map((a) => (
-                    <div
-                      key={a.title}
-                      className={`rounded-[20px] p-5 flex items-start justify-between gap-4 ${
-                        a.level === "warn" ? "bg-[#fbe1d1] text-[#5d2a1a]" : "bg-[#f2f2f3] text-[#17191c]"
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        {a.level === "warn" ? (
-                          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-                        ) : (
-                          <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5" />
-                        )}
-                        <div className="space-y-1">
-                          <div className="text-[14.5px] font-medium">{a.title}</div>
-                          <p className="text-[13px] opacity-85">{a.detail}</p>
-                        </div>
+                  {loadingData ? (
+                    <>
+                      <div className="h-[88px] rounded-[20px] bg-[#f2f2f3] animate-pulse p-5 space-y-2.5">
+                        <div className="h-4 w-48 rounded bg-black/10" />
+                        <div className="h-3 w-64 rounded bg-black/5" />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab(a.targetTab)}
-                        className="text-[12.5px] font-medium underline underline-offset-4 shrink-0"
+                      <div className="h-[88px] rounded-[20px] bg-[#f2f2f3] animate-pulse p-5 space-y-2.5">
+                        <div className="h-4 w-44 rounded bg-black/10" />
+                        <div className="h-3 w-56 rounded bg-black/5" />
+                      </div>
+                    </>
+                  ) : (
+                    alerts.map((a) => (
+                      <div
+                        key={a.title}
+                        className={`rounded-[20px] p-5 flex items-start justify-between gap-4 ${
+                          a.level === "warn" ? "bg-[#fbe1d1] text-[#5d2a1a]" : "bg-[#f2f2f3] text-[#17191c]"
+                        }`}
                       >
-                        Fix
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-start gap-3">
+                          {a.level === "warn" ? (
+                            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+                          ) : (
+                            <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5" />
+                          )}
+                          <div className="space-y-1">
+                            <div className="text-[14.5px] font-medium">{a.title}</div>
+                            <p className="text-[13px] opacity-85">{a.detail}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab(a.targetTab)}
+                          className="text-[12.5px] font-medium underline underline-offset-4 shrink-0"
+                        >
+                          Fix
+                        </button>
+                      </div>
+                    ))
+                  )}
                 </div>
               </section>
 
@@ -920,6 +1154,39 @@ export default function CompliancePage() {
                   <FieldError message={phErrors.mobile} />
                 </div>
 
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="add-ph-shift" className="text-[13px] text-[#777b86]">Duty Shift</label>
+                    <CustomSelect
+                      id="add-ph-shift"
+                      value={newPhShiftLabel}
+                      onChange={(val) => {
+                        setNewPhShiftLabel(val);
+                        if (val === "Morning Shift") setNewPhShiftTiming("08:00 AM - 04:00 PM");
+                        else if (val === "Evening Shift") setNewPhShiftTiming("04:00 PM - 12:00 AM");
+                        else if (val === "Night Shift") setNewPhShiftTiming("12:00 AM - 08:00 AM");
+                        else setNewPhShiftTiming("09:00 AM - 09:00 PM");
+                      }}
+                      options={[
+                        { value: "Morning Shift", label: "Morning Shift" },
+                        { value: "Evening Shift", label: "Evening Shift" },
+                        { value: "Night Shift", label: "Night Shift" },
+                        { value: "General Shift", label: "General / Full Day" },
+                      ]}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="add-ph-timing" className="text-[13px] text-[#777b86]">Shift Timing</label>
+                    <input
+                      id="add-ph-timing"
+                      value={newPhShiftTiming}
+                      onChange={(e) => setNewPhShiftTiming(e.target.value)}
+                      placeholder="08:00 AM - 04:00 PM"
+                      className="saas-input text-[13px]"
+                    />
+                  </div>
+                </div>
+
                 <button type="submit" className="btn-primary w-full min-h-[44px] text-[14px]">
                   Add pharmacist to roster
                 </button>
@@ -954,6 +1221,9 @@ export default function CompliancePage() {
                                 <span className={`pill-badge ${ph.is_on_duty ? "pill-ok" : "pill-neutral"}`}>
                                   {ph.is_on_duty ? "On duty" : "Off duty"}
                                 </span>
+                                <span className="pill-badge pill-neutral">
+                                  {ph.shift_label || "General Shift"} · {ph.shift_timing || "09:00 AM - 09:00 PM"}
+                                </span>
                                 {!ph.photo_url && (
                                   <span className="pill-badge pill-warn">Photo missing</span>
                                 )}
@@ -968,7 +1238,21 @@ export default function CompliancePage() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label
+                              htmlFor={`ph-update-photo-${ph.id}`}
+                              className="cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-[#ececec] bg-[#fafafb] px-3 py-1.5 text-[12px] text-[#17191c] hover:bg-[#f2f2f3]"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              {ph.photo_url ? "Update photo" : "Upload photo"}
+                              <input
+                                id={`ph-update-photo-${ph.id}`}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                className="sr-only"
+                                onChange={(e) => handlePhotoSelect(e.target.files?.[0], ph.id)}
+                              />
+                            </label>
                             <button
                               type="button"
                               onClick={() => handleToggleDuty(ph.id)}
@@ -979,7 +1263,7 @@ export default function CompliancePage() {
                             <button
                               type="button"
                               aria-label={`Remove ${ph.full_name}`}
-                              onClick={() => setPharmacists((prev) => prev.filter((p) => p.id !== ph.id))}
+                              onClick={() => handleRemovePharmacist(ph.id)}
                               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#ececec] text-[#777b86] hover:text-[#5d2a1a]"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1009,6 +1293,10 @@ export default function CompliancePage() {
                   {docError}
                 </div>
               )}
+
+              <div className="rounded-[14px] border border-[#ececec] bg-[#fafafb] px-4 py-3 text-[12.5px] text-[#777b86]">
+                <strong className="text-[#17191c]">Private KYC Storage &amp; Legal Attestation:</strong> Uploaded Drug Licence scans are stored in a private encrypted vault (never public). Submitting forged electronic documents or impersonating a registered pharmacist is punishable under <strong className="text-[#17191c]">BNS Sections 336/340</strong> and <strong className="text-[#17191c]">IT Act Section 66D</strong>.
+              </div>
 
               <div className="grid gap-4 md:grid-cols-2">
                 {docs.map((doc) => {
@@ -1042,7 +1330,7 @@ export default function CompliancePage() {
                         </span>
                       </div>
 
-                      {doc.kind !== "counter_qr_photo" && (
+                      {doc.kind !== "qr_standee_logo" ? (
                         <div className="grid grid-cols-2 gap-3">
                           <input
                             value={doc.number}
@@ -1069,6 +1357,15 @@ export default function CompliancePage() {
                             className="saas-input font-mono-num text-[12.5px]"
                           />
                         </div>
+                      ) : (
+                        <div className="flex items-center gap-3 rounded-xl bg-[#fafafb] border border-[#ececec] p-3 text-[12px] text-[#777b86]">
+                          {doc.fileUrl ? (
+                            <img src={doc.fileUrl} alt="Shop Logo" className="h-10 w-10 rounded-lg object-cover border border-[#ececec] shrink-0" />
+                          ) : null}
+                          <span>
+                            Your QR code is auto-generated from your pharmacy URL. Upload your shop logo to display above the QR standee.
+                          </span>
+                        </div>
                       )}
 
                       {rem !== null && rem <= 90 && (
@@ -1079,14 +1376,14 @@ export default function CompliancePage() {
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#f2f2f3]">
                         <div className="text-[12px] text-[#777b86] truncate max-w-[240px]">
-                          {doc.fileName ? `${doc.fileName}` : "PDF, JPG, PNG, or WebP · Max 5 MB"}
+                          {doc.fileName ? `${doc.fileName}` : doc.kind === "qr_standee_logo" ? "PNG, JPG, WebP, or SVG · Max 5 MB" : "PDF, JPG, PNG, or WebP · Max 5 MB"}
                         </div>
-                        <label className="btn-secondary min-h-[36px] px-3.5 text-[12px]">
+                        <label className="btn-secondary min-h-[36px] px-3.5 text-[12px] cursor-pointer">
                           <Upload className="w-3.5 h-3.5" />
-                          {doc.fileName ? "Replace file" : "Upload scan"}
+                          {doc.fileName ? "Replace file" : doc.kind === "qr_standee_logo" ? "Upload logo" : "Upload scan"}
                           <input
                             type="file"
-                            accept=".pdf,image/jpeg,image/png,image/webp"
+                            accept={doc.kind === "qr_standee_logo" ? "image/jpeg,image/png,image/webp,image/svg+xml" : ".pdf,image/jpeg,image/png,image/webp"}
                             onChange={(e) => handleDocUpload(doc.id, e.target.files?.[0])}
                             className="sr-only"
                           />
@@ -1145,7 +1442,7 @@ export default function CompliancePage() {
               </div>
 
               <div className="divide-y divide-[#f2f2f3]">
-                {filteredChecks.map(({ point, done }) => {
+                {filteredChecks.map(({ point, done, autoDone }) => {
                   const isOpen = expandedPoint === point.id;
                   return (
                     <div key={point.id} className="px-6 py-4 space-y-3 hover:bg-[#fafafb]/70 transition-colors">
@@ -1154,6 +1451,7 @@ export default function CompliancePage() {
                           type="checkbox"
                           className="mt-1 h-4 w-4 rounded accent-[#17191c] shrink-0"
                           checked={done}
+                          disabled={autoDone}
                           aria-label={`Mark point ${point.id} complete`}
                           onChange={() => setChecked((prev) => ({ ...prev, [point.id]: !prev[point.id] }))}
                         />

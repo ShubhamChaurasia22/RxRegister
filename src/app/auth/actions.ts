@@ -1,7 +1,7 @@
 "use server";
 
-import { signOut } from "@workos-inc/authkit-nextjs";
+import { destroyServerSession } from "@/lib/server-auth";
 
 export async function signOutAction() {
-  await signOut();
+  await destroyServerSession();
 }

@@ -5,8 +5,8 @@ import * as XLSX from "xlsx";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { QuickStockChecklist } from "@/components/QuickStockChecklist";
 import { useTenantContext } from "@/lib/use-tenant-context";
-import { createClient } from "@/lib/supabase/client";
 import {
   autoMapHeaders,
   detectErpPreset,
@@ -123,14 +123,11 @@ export default function ExcelImportPage() {
       setErpPreset(detectErpPreset(hdrRow));
       setMapping(autoMapHeaders(hdrRow));
 
-      const supabase = createClient();
-      const { data: masters } = await supabase
-        .from("master_medicines")
-        .select(
-          "id, category, brand_name, generic_salt, dosage_form, pack_size, manufacturer_name, marketer_name, hsn_code, gst_slab, drug_schedule"
-        )
-        .limit(500);
-      if (masters) setMasterCatalog(masters as MasterMedicineRef[]);
+      const res = await fetch("/api/import", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { masters?: MasterMedicineRef[] };
+        if (data.masters) setMasterCatalog(data.masters);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read Excel/CSV file.");
     }
@@ -226,19 +223,20 @@ export default function ExcelImportPage() {
     setError(null);
     setResultMsg(null);
     try {
-      const supabase = createClient();
-      const { data, error: rpcErr } = await supabase.rpc("commit_excel_batches", {
-        p_filename: filename || "stock_import.xlsx",
-        p_erp_preset: erpPreset,
-        p_mapping_config: mapping,
-        p_rows: readyRows,
-        p_total_rows: candidates.length,
-        p_quarantined_rows: quarantineRows.length,
-        p_enriched_rows: enrichedCount,
+      const res = await fetch("/api/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rows: readyRows,
+          filename: filename || "stock_import.xlsx",
+          erpPreset,
+          quarantinedCount: quarantineRows.length,
+        }),
       });
-      if (rpcErr) throw rpcErr;
+      const json = (await res.json().catch(() => ({}))) as { error?: string; committed?: number };
+      if (!res.ok) throw new Error(json.error || "Failed to publish import.");
       setResultMsg(
-        `Published ${(data as { committed?: number })?.committed ?? readyRows.length} batches to your live QR page (${quarantineRows.length} quarantined).`
+        `Published ${json.committed ?? readyRows.length} batches to your live QR page (${quarantineRows.length} quarantined).`
       );
       await ctx.refresh();
     } catch (err) {
@@ -257,11 +255,13 @@ export default function ExcelImportPage() {
     >
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[#17191c]">Legacy Excel / CSV Bridge</h1>
+          <h1 className="text-2xl font-bold text-[#17191c]">Inventory Upload &amp; Village Register Mode</h1>
           <p className="text-sm text-[#777b86] mt-0.5 max-w-[68ch]">
-            Upload <code className="font-mono-num text-xs bg-slate-100 px-1 py-0.5 rounded">.xlsx</code>, <code className="font-mono-num text-xs bg-slate-100 px-1 py-0.5 rounded">.xls</code>, or <code className="font-mono-num text-xs bg-slate-100 px-1 py-0.5 rounded">.csv</code> exports from Marg ERP, Busy, Tally, or Vyapar. Expired rows, duplicates, and missing hospital PTR/PTC values are held in quarantine before publishing.
+            No computer? Use the 1-Tap Mobile Checklist or upload a photo of your paper register below. Have Marg ERP / Busy / Tally? Drop your <code className="font-mono-num text-xs bg-slate-100 px-1 py-0.5 rounded">.xlsx</code> or <code className="font-mono-num text-xs bg-slate-100 px-1 py-0.5 rounded">.csv</code> file.
           </p>
         </div>
+
+        <QuickStockChecklist />
 
         {error && (
           <div role="alert" className="rounded-xl border border-[#e8bfa4] bg-[#fbe1d1] p-3.5 text-sm font-medium text-[#5d2a1a]">

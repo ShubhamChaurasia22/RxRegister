@@ -3,10 +3,10 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
 import { UP_DISTRICTS } from "@/lib/excel-mapper";
+import { INDIAN_STATE_PROFILES, getStateProfile } from "@/lib/states";
 import { normalizeSlug } from "@/lib/pricing";
 import type { PharmacyType } from "@/lib/types";
 import {
@@ -16,6 +16,7 @@ import {
   RxRegisterLogo,
 } from "@/components/icons/BespokePharmacyIcons";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
+import { SignaturePad } from "@/components/SignaturePad";
 import { SMOOTH_EASE } from "@/components/MotionPrimitives";
 
 const STEPS = [
@@ -37,7 +38,6 @@ function getCleanPreviewBase(): string {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user: workosUser } = useAuth();
   const [step, setStep] = useState(1);
 
   const [pharmacyType, setPharmacyType] = useState<PharmacyType>("retail");
@@ -45,7 +45,9 @@ export default function OnboardingPage() {
   const [displayNameEn, setDisplayNameEn] = useState("");
   const [displayNameHi, setDisplayNameHi] = useState("");
   const [slugInput, setSlugInput] = useState("");
+  const [stateCode, setStateCode] = useState("UP");
   const [districtCode, setDistrictCode] = useState("UP-KN");
+  const activeStateProfile = useMemo(() => getStateProfile(stateCode), [stateCode]);
   const [pincode, setPincode] = useState("");
   const [address, setAddress] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -63,6 +65,9 @@ export default function OnboardingPage() {
   const [upspcRegNo, setUpspcRegNo] = useState("");
   const [upspcValidUpto, setUpspcValidUpto] = useState("2028-12-31");
   const [pharmacistMobile, setPharmacistMobile] = useState("");
+  const [signatoryName, setSignatoryName] = useState("");
+  const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +126,18 @@ export default function OnboardingPage() {
       setError("Enter a valid 10-digit pharmacist mobile number.");
       return;
     }
+    if (signatoryName.trim().length < 2) {
+      setError("Enter the authorized signatory's full legal name.");
+      return;
+    }
+    if (!signatureDataUrl) {
+      setError("Draw your digital signature in the box before publishing.");
+      return;
+    }
+    if (!consentAccepted) {
+      setError("Accept the self-declaration checkbox before publishing.");
+      return;
+    }
     setError(null);
     setSubmitting(true);
 
@@ -133,6 +150,7 @@ export default function OnboardingPage() {
           display_name_en: displayNameEn || firmLegalName,
           display_name_hi: displayNameHi || null,
           pharmacy_type: pharmacyType,
+          state_code: stateCode,
           slug: previewSlug,
           premises_address: address,
           district_code: districtCode,
@@ -150,11 +168,14 @@ export default function OnboardingPage() {
           upspc_reg_no: upspcRegNo,
           upspc_valid_upto: upspcValidUpto,
           pharmacist_mobile: pharmacistMobile,
+          signatory_name: signatoryName,
+          signature_data_url: signatureDataUrl,
+          consent_accepted: consentAccepted,
         }),
       });
 
       const json = await res.json();
-      if (res.status === 401 && !workosUser) {
+      if (res.status === 401) {
         router.push("/login?next=/onboarding");
         return;
       }
@@ -183,15 +204,6 @@ export default function OnboardingPage() {
             </span>
           </Link>
           <div className="flex items-center gap-3 text-xs font-semibold">
-            {workosUser ? (
-              <span className="text-[#777b86] truncate max-w-[160px] hidden sm:inline">
-                {workosUser.firstName || workosUser.email}
-              </span>
-            ) : (
-              <Link href="/login" className="text-[#777b86] hover:text-[#17191c]">
-                Sign In
-              </Link>
-            )}
             <Link href="/dashboard" className="text-[#17191c] hover:underline">
               Dashboard
             </Link>
@@ -382,17 +394,49 @@ export default function OnboardingPage() {
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="space-y-1">
-                    <label htmlFor="district" className="text-xs font-semibold text-[#292524]">
-                      UP District (75 districts) *
+                    <label htmlFor="state" className="text-xs font-semibold text-[#292524]">
+                      State / UT *
                     </label>
-                    <select id="district" value={districtCode} onChange={(e) => setDistrictCode(e.target.value)} className="saas-input">
-                      {UP_DISTRICTS.map((d) => (
-                        <option key={d.code} value={d.code}>
-                          {d.name_en}
+                    <select
+                      id="state"
+                      value={stateCode}
+                      onChange={(e) => {
+                        const nextState = e.target.value;
+                        setStateCode(nextState);
+                        if (nextState === "UP") {
+                          setDistrictCode("UP-KN");
+                        } else {
+                          const profile = getStateProfile(nextState);
+                          setDistrictCode(profile.districts?.[0] || nextState);
+                        }
+                      }}
+                      className="saas-input"
+                    >
+                      {INDIAN_STATE_PROFILES.map((s) => (
+                        <option key={s.state_code} value={s.state_code}>
+                          {s.state_name} ({s.native_language_name})
                         </option>
                       ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="district" className="text-xs font-semibold text-[#292524]">
+                      District *
+                    </label>
+                    <select id="district" value={districtCode} onChange={(e) => setDistrictCode(e.target.value)} className="saas-input">
+                      {stateCode === "UP"
+                        ? UP_DISTRICTS.map((d) => (
+                            <option key={d.code} value={d.code}>
+                              {d.name_en}
+                            </option>
+                          ))
+                        : (activeStateProfile.districts ?? []).map((d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          ))}
                     </select>
                   </div>
                   <div className="space-y-1">
@@ -599,6 +643,36 @@ export default function OnboardingPage() {
                       className="saas-input font-mono-num max-w-sm"
                     />
                   </div>
+                </div>
+
+                <div className="rounded-xl border border-[#ececec] bg-[#f2f2f3]/70 p-4 space-y-4">
+                  <div className="space-y-1">
+                    <label htmlFor="signatory" className="text-xs font-semibold text-[#292524]">
+                      Authorized Signatory Full Name (Proprietor / Partner / Pharmacist) *
+                    </label>
+                    <input
+                      id="signatory"
+                      required
+                      value={signatoryName}
+                      onChange={(e) => setSignatoryName(e.target.value)}
+                      placeholder="Full legal name"
+                      className="saas-input"
+                    />
+                  </div>
+
+                  <SignaturePad onChange={setSignatureDataUrl} />
+
+                  <label className="flex items-start gap-2.5 text-xs text-[#292524] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={consentAccepted}
+                      onChange={(e) => setConsentAccepted(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <strong>Self-Declaration (IT Act &amp; DPDP Act, 2023):</strong> I confirm that all Drug Licence numbers (Form 20/21), Pharmacist Registration details, and medicine stock/pricing records submitted are authentic and authorized by me. This signed declaration is logged with timestamp &amp; IP address.
+                    </span>
+                  </label>
                 </div>
 
                 <div className="rounded-xl border border-[#ececec] bg-[#f2f2f3]/70 p-4 text-xs text-[#17191c] space-y-1">

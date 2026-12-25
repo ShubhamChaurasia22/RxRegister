@@ -36,7 +36,7 @@ RETURNS UUID LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION current_user_role()
-RETURNS user_role LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+RETURNS user_role_enum LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT role FROM user_profiles WHERE user_id = current_auth_subject();
 $$;
 

@@ -1,22 +1,38 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { CheckCircle2, Mail, MessageSquare, Clock } from "lucide-react";
 import { type FieldErrors, validateContactForm } from "@/lib/validation";
 import { FieldError, inputErrorClass } from "./ui/FieldError";
 
-type InquiryType = "retail" | "hospital" | "compliance";
+type InquiryType = "retail" | "hospital" | "custom_domain" | "compliance" | "report_misuse";
 
 export function ContactForm() {
   const [inquiryType, setInquiryType] = useState<InquiryType>("retail");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [pharmacy, setPharmacy] = useState("");
+  const [reportSlug, setReportSlug] = useState("");
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [deliveryInfo, setDeliveryInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const rep = sp.get("report");
+      if (rep) {
+        setInquiryType("report_misuse");
+        setReportSlug(rep);
+        setMessage(`Reporting misuse / impersonation on storefront: /${rep}\nReason: `);
+      }
+    }
+  }, []);
 
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
@@ -27,7 +43,7 @@ export function ContactForm() {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const errors = validateContactForm({ name, phone, message });
@@ -36,7 +52,38 @@ export function ContactForm() {
       setError("Please fix the highlighted fields below.");
       return;
     }
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inquiryType,
+          name,
+          phone,
+          email,
+          pharmacy,
+          reportSlug,
+          message,
+        }),
+      });
+      const j = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        emailDelivered?: boolean;
+      };
+      if (!res.ok) {
+        setError(j.error || "Could not send message. Please try again.");
+        return;
+      }
+      setDeliveryInfo(
+        j.emailDelivered
+          ? "Sent to our support inbox and logged in the BYOP Admin desk."
+          : "Logged directly in the BYOP Super Admin Support desk."
+      );
+      setSubmitted(true);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (submitted) {
@@ -48,10 +95,10 @@ export function ContactForm() {
       >
         <CheckCircle2 className="w-8 h-8 text-[#5d2a1a] mx-auto" />
         <h2 className="font-serif-editorial text-[30px] text-[#5d2a1a]">
-          Request logged.
+          Message received.
         </h2>
         <p className="text-[15px] text-[#5d2a1a]/90 max-w-[44ch] mx-auto">
-          Thank you, {name}. Our preview form validates locally — connect your email/WhatsApp webhook before go-live to receive live submissions from {pharmacy || "your pharmacy"}.
+          Thank you, {name}. {deliveryInfo}
         </p>
         <button
           type="button"
@@ -77,7 +124,9 @@ export function ContactForm() {
             [
               { id: "retail", label: "Retail chemist" },
               { id: "hospital", label: "Hospital pharmacy" },
+              { id: "custom_domain", label: "Custom domain" },
               { id: "compliance", label: "Grievance / audit" },
+              { id: "report_misuse", label: "Report issue / misuse" },
             ] as const
           ).map((tab) => {
             const active = inquiryType === tab.id;
@@ -141,15 +190,27 @@ export function ContactForm() {
         </div>
       </div>
 
-      <label className="block space-y-1.5 text-[13px] text-[#777b86]">
-        <span>Pharmacy / hospital name (optional)</span>
-        <input
-          value={pharmacy}
-          onChange={(e) => setPharmacy(e.target.value)}
-          placeholder="e.g. Aminabad Medicos, Lucknow"
-          className="saas-input"
-        />
-      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block space-y-1.5 text-[13px] text-[#777b86]">
+          <span>Email (for reply, optional)</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="owner@pharmacy.in"
+            className="saas-input"
+          />
+        </label>
+        <label className="block space-y-1.5 text-[13px] text-[#777b86]">
+          <span>Pharmacy / hospital name (optional)</span>
+          <input
+            value={pharmacy}
+            onChange={(e) => setPharmacy(e.target.value)}
+            placeholder="e.g. Balaji Pharmacy"
+            className="saas-input"
+          />
+        </label>
+      </div>
 
       <div className="space-y-1.5 text-[13px] text-[#777b86]">
         <label htmlFor="contact-message" className="block">How can we help? *</label>
@@ -168,8 +229,8 @@ export function ContactForm() {
         <FieldError message={fieldErrors.message} />
       </div>
 
-      <button type="submit" className="btn-primary w-full min-h-[46px]">
-        Send message
+      <button type="submit" disabled={submitting} className="btn-primary w-full min-h-[46px] disabled:opacity-60">
+        {submitting ? "Sending..." : "Send message"}
       </button>
 
       <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t border-[#ececec] text-[12.5px] text-[#777b86]">

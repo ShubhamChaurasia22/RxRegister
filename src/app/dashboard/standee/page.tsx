@@ -15,10 +15,11 @@ export default function StandeePage() {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   const isSample = !ctx.tenant?.slug;
-  const slug = ctx.tenant?.slug ?? "swaroop-hospital-kanpur";
-  const qrUrl = buildCanonicalQrUrl(slug);
+  const slug = ctx.tenant?.slug ?? "";
+  const qrUrl = slug ? buildCanonicalQrUrl(slug) : "";
 
   useEffect(() => {
+    if (!qrUrl) return;
     QRCode.toDataURL(qrUrl, {
       errorCorrectionLevel: "H",
       width: 480,

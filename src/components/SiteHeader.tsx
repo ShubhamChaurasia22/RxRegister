@@ -5,9 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Menu, X } from "lucide-react";
-import { useAuth } from "@workos-inc/authkit-nextjs/components";
-import { signOutAction } from "@/app/auth/actions";
-import { RxRegisterLogo } from "./icons/BespokePharmacyIcons";
+import { ByopLogo } from "./icons/BespokePharmacyIcons";
 import { SMOOTH_EASE } from "./MotionPrimitives";
 
 const NAV_LINKS = [
@@ -20,7 +18,6 @@ const NAV_LINKS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { user: workosUser } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#ececec]/70">
@@ -29,9 +26,12 @@ export function SiteHeader() {
           href="/"
           className="flex items-center gap-2.5 text-[#17191c] whitespace-nowrap"
         >
-          <RxRegisterLogo className="w-7 h-7" />
-          <span className="text-[16px] font-medium tracking-[-0.01em]">
-            RxRegister UP
+          <ByopLogo className="w-7 h-7" />
+          <span className="text-[16px] font-semibold tracking-[-0.01em]">
+            BYOP
+          </span>
+          <span className="rounded-full bg-[#fbe1d1] px-2 py-0.5 text-[10.5px] font-semibold text-[#5d2a1a]">
+            Beta
           </span>
         </Link>
 
@@ -55,22 +55,6 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden md:flex items-center gap-4 shrink-0">
-          {workosUser ? (
-            <>
-              <span className="text-[14px] text-[#777b86] truncate max-w-[180px]">
-                {workosUser.firstName || workosUser.email}
-              </span>
-              <form action={signOutAction}>
-                <button
-                  type="submit"
-                  className="text-[15px] text-[#17191c] hover:text-[#777b86] transition-colors"
-                >
-                  Sign out
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
           <Link
             href="/login"
             className="text-[15px] text-[#17191c] hover:text-[#777b86] transition-colors"
@@ -79,12 +63,10 @@ export function SiteHeader() {
           </Link>
           <Link
             href="/login?mode=signup"
-            className="btn-primary min-h-[38px] px-4 text-[14px] whitespace-nowrap"
+            className="btn-primary min-h-[40px] px-5 text-[14.5px]"
           >
             Get started
           </Link>
-            </>
-          )}
         </div>
 
         <button
@@ -118,17 +100,6 @@ export function SiteHeader() {
                 </Link>
               ))}
               <div className="pt-3 mt-2 border-t border-[#ececec] flex items-center gap-2">
-                {workosUser ? (
-                  <form action={signOutAction} className="flex-1">
-                    <button
-                      type="submit"
-                      className="btn-secondary w-full min-h-[40px] text-[14px]"
-                    >
-                      Sign out
-                    </button>
-                  </form>
-                ) : (
-                  <>
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
@@ -143,8 +114,6 @@ export function SiteHeader() {
                 >
                   Get started
                 </Link>
-                  </>
-                )}
               </div>
             </div>
           </motion.div>

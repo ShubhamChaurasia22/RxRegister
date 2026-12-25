@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchPublicStorefront } from "@/lib/storefront-data";
-import { StorefrontView } from "@/components/StorefrontView";
+import { StorefrontRenderer } from "@/components/StorefrontRenderer";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +14,17 @@ export async function generateMetadata(context: {
   if (!result.payload) {
     return { title: "Pharmacy Not Found | UP Pharmacy Register" };
   }
-  const { tenant } = result.payload;
+  const { tenant, state_profile } = result.payload;
+  const stateName = state_profile?.state_name || "India";
   return {
-    title: `${tenant.display_name_en} (${tenant.district_name_en}) | FSDA Stock & Licence`,
+    title: `${tenant.display_name_en} (${tenant.district_name_en}, ${stateName}) | BYOP Pharmacy`,
     description:
       tenant.pharmacy_type === "hospital"
-        ? `Public UP FSDA pharmacy page for ${tenant.firm_legal_name}: Form 20/21 licences, pharmacist profile, and 4-category Net Landed PTR (Incl. GST) and PTC rates.`
-        : `Public UP FSDA pharmacy page for ${tenant.firm_legal_name}: Form 20/21 licences, registered pharmacist profile, and live stock availability.`,
+        ? `Licensed pharmacy website for ${tenant.firm_legal_name}: Form 20/21 licences, registered pharmacists, and 4-category Net Landed PTR & PTC rates.`
+        : `Licensed pharmacy website for ${tenant.firm_legal_name}: Form 20/21 licences, registered pharmacist roster, and live medicine availability.`,
+    alternates: {
+      canonical: `/${tenant.slug}`,
+    },
   };
 }
 
@@ -57,10 +61,31 @@ export default async function PublicStorefrontPage(context: {
     );
   }
 
+  const { tenant } = result.payload;
+  const pharmacyJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Pharmacy",
+    name: tenant.display_name_en,
+    legalName: tenant.firm_legal_name,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: tenant.premises_address,
+      addressLocality: tenant.district_name_en,
+      postalCode: tenant.pincode,
+      addressCountry: "IN",
+    },
+    openingHours: tenant.operating_hours,
+    telephone: tenant.whatsapp_number || undefined,
+    email: tenant.contact_email || undefined,
+  };
+
   return (
-    <StorefrontView
-      initialData={result.payload}
-      source={result.source === "supabase" ? "supabase" : "sample"}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(pharmacyJsonLd) }}
+      />
+      <StorefrontRenderer data={result.payload} activePage="home" />
+    </>
   );
 }
