@@ -47,8 +47,8 @@ const SECTIONS = [
     body: "For patient/visitor inquiries and shop records, the registered pharmacy acts as the Data Fiduciary and RxRegister acts as the Data Processor under India's Digital Personal Data Protection (DPDP) Act, 2023. As a Data Principal, you have the right to access and export your stored records in JSON format (/api/account/export), correct inaccurate licence or pharmacist information, withdraw consent, and request account and data deletion via our Grievance Officer.",
   },
   {
-    title: "6. Cookies & Local State",
-    body: "We use strictly HttpOnly server-side session cookies solely to keep pharmacy owners signed into the dashboard. We do not store auth tokens in localStorage or sessionStorage, and we do not embed third-party ad-tracking pixels.",
+    title: "6. Cookies, Analytics & Device Fingerprinting",
+    body: "We use strictly HttpOnly server-side session cookies solely to keep pharmacy owners signed into the dashboard. We do NOT use Google Analytics, Meta Pixel, or third-party ad-tracking pixels. For aggregate visitor counts and anti-abuse rate limiting, BYOP uses 100% first-party analytics powered by open-source FingerprintJS (hashed SHA-256 visitor IDs) and optional cookieless Umami analytics.",
   },
   {
     title: "7. Grievance Officer (IT Act 2000 & DPDP Act 2023)",

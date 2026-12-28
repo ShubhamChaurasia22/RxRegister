@@ -48,20 +48,35 @@ export default function DashboardOverviewPage() {
   const [shiftBusyId, setShiftBusyId] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [typeBusy, setTypeBusy] = useState(false);
+  const [analytics, setAnalytics] = useState<{
+    totalViews: number;
+    uniqueVisitors: number;
+    qrScans: number;
+    whatsappClicks: number;
+    topPaths: Array<{ path: string; count: number }>;
+  }>({ totalViews: 0, uniqueVisitors: 0, qrScans: 0, whatsappClicks: 0, topPaths: [] });
 
   const loadDetails = async (_tenantId: string) => {
-    const res = await fetch("/api/dashboard/overview", { cache: "no-store" });
-    if (!res.ok) return;
-    const data = (await res.json()) as {
-      batchCount?: number;
-      expiredCount?: number;
-      licences?: LicenceRow[];
-      pharmacists?: PharmacistRow[];
-    };
-    setBatchCount(data.batchCount ?? 0);
-    setExpiredCount(data.expiredCount ?? 0);
-    setLicences(data.licences ?? []);
-    setPharmacists(data.pharmacists ?? []);
+    const [res, aRes] = await Promise.all([
+      fetch("/api/dashboard/overview", { cache: "no-store" }),
+      fetch("/api/analytics/stats", { cache: "no-store" }),
+    ]);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        batchCount?: number;
+        expiredCount?: number;
+        licences?: LicenceRow[];
+        pharmacists?: PharmacistRow[];
+      };
+      setBatchCount(data.batchCount ?? 0);
+      setExpiredCount(data.expiredCount ?? 0);
+      setLicences(data.licences ?? []);
+      setPharmacists(data.pharmacists ?? []);
+    }
+    if (aRes.ok) {
+      const aData = (await aRes.json()) as typeof analytics;
+      setAnalytics(aData);
+    }
   };
 
   useEffect(() => {
@@ -555,6 +570,35 @@ export default function DashboardOverviewPage() {
             </div>
           </section>
         </div>
+
+        {/* First-Party FingerprintJS Analytics */}
+        <section className="saas-card p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#17191c]">Live Storefront Analytics (First-Party + FingerprintJS)</h2>
+              <p className="text-xs text-slate-500">Privacy-safe, zero Google Analytics, zero third-party ad trackers.</p>
+            </div>
+            <span className="pill-badge pill-ok">Cookieless</span>
+          </div>
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+            <div className="rounded-xl bg-[#fafafb] border border-[#ececec] p-3.5">
+              <div className="text-[11px] text-slate-500">Page Views</div>
+              <div className="text-xl font-bold font-mono-num text-[#17191c] mt-0.5">{analytics.totalViews}</div>
+            </div>
+            <div className="rounded-xl bg-[#fafafb] border border-[#ececec] p-3.5">
+              <div className="text-[11px] text-slate-500">Unique Devices</div>
+              <div className="text-xl font-bold font-mono-num text-[#17191c] mt-0.5">{analytics.uniqueVisitors}</div>
+            </div>
+            <div className="rounded-xl bg-[#fafafb] border border-[#ececec] p-3.5">
+              <div className="text-[11px] text-slate-500">QR Scans</div>
+              <div className="text-xl font-bold font-mono-num text-[#17191c] mt-0.5">{analytics.qrScans}</div>
+            </div>
+            <div className="rounded-xl bg-[#fafafb] border border-[#ececec] p-3.5">
+              <div className="text-[11px] text-slate-500">WhatsApp / Calls</div>
+              <div className="text-xl font-bold font-mono-num text-[#17191c] mt-0.5">{analytics.whatsappClicks}</div>
+            </div>
+          </div>
+        </section>
       </div>
     </DashboardShell>
   );

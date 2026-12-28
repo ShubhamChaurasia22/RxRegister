@@ -11,6 +11,7 @@
     "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
+    "@fingerprintjs/fingerprintjs": "^5.3.0",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.50.0",
     "@workos-inc/authkit-nextjs": "^4.7.0",
