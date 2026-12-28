@@ -11,16 +11,32 @@ function normalizeSupabaseUrl(raw: string): string {
   }
 }
 
+function getSupabaseUrl(): string | undefined {
+  return process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim() || undefined;
+}
+
+function getAnonKey(): string | undefined {
+  return process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || process.env.SUPABASE_ANON_KEY?.trim() || undefined;
+}
+
+function getServiceRoleKey(): string | undefined {
+  return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_SERVICE_KEY?.trim() || undefined;
+}
+
+export function getMissingServiceRoleVars(): string[] {
+  const missing: string[] = [];
+  if (!getSupabaseUrl()) missing.push("NEXT_PUBLIC_SUPABASE_URL");
+  if (!getServiceRoleKey()) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+  return missing;
+}
+
 export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
+  return Boolean(getSupabaseUrl() && getAnonKey());
 }
 
 export async function createServerSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = getSupabaseUrl();
+  const key = getAnonKey();
   if (!url || !key) {
     throw new Error("Supabase environment variables are missing.");
   }
@@ -49,8 +65,8 @@ export async function createServerSupabaseClient() {
  * Never attaches auth cookies so RLS & zero-auth compliance are strictly exercised.
  */
 export function createAnonSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = getSupabaseUrl();
+  const key = getAnonKey();
   if (!url || !key) return null;
   return createSupabaseClient(normalizeSupabaseUrl(url), key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -62,8 +78,8 @@ export function createAnonSupabaseClient() {
  * Never import this inside client components.
  */
 export function createServiceRoleClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = getSupabaseUrl();
+  const key = getServiceRoleKey();
   if (!url || !key) return null;
   return createSupabaseClient(normalizeSupabaseUrl(url), key, {
     auth: { persistSession: false, autoRefreshToken: false },

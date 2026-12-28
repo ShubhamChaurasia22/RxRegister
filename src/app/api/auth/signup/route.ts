@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createServiceRoleClient } from "@/lib/supabase/server";
+import { createServiceRoleClient, getMissingServiceRoleVars } from "@/lib/supabase/server";
 import { createServerSession, hashPassword } from "@/lib/server-auth";
 
 const SignupSchema = z.object({
@@ -16,8 +16,11 @@ const SignupSchema = z.object({
 export async function POST(req: NextRequest) {
   const admin = createServiceRoleClient();
   if (!admin) {
+    const missing = getMissingServiceRoleVars();
     return NextResponse.json(
-      { error: "Server database configuration is missing." },
+      {
+        error: `Server database configuration is missing (${missing.join(", ")}). Add them to Vercel Production Environment Variables and redeploy.`,
+      },
       { status: 500 }
     );
   }
