@@ -394,17 +394,17 @@ CREATE TRIGGER trg_audit_immutable
 -- ============================================================================
 CREATE OR REPLACE FUNCTION current_user_tenant_id()
 RETURNS UUID AS $$
-  SELECT tenant_id FROM user_profiles WHERE user_id = auth.uid();
+  SELECT tenant_id FROM user_profiles WHERE user_id::text = auth.uid()::text;
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 
 CREATE OR REPLACE FUNCTION current_user_role()
 RETURNS user_role_enum AS $$
-  SELECT role FROM user_profiles WHERE user_id = auth.uid();
+  SELECT role FROM user_profiles WHERE user_id::text = auth.uid()::text;
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 
 CREATE OR REPLACE FUNCTION is_super_admin()
 RETURNS BOOLEAN AS $$
-  SELECT COALESCE((SELECT role = 'super_admin' FROM user_profiles WHERE user_id = auth.uid()), false);
+  SELECT COALESCE((SELECT role = 'super_admin' FROM user_profiles WHERE user_id::text = auth.uid()::text), false);
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public;
 
 -- Helper to bump Realtime storefront version cleanly after any tenant mutation
@@ -501,16 +501,16 @@ CREATE POLICY master_meds_super_admin_write ON master_medicines FOR ALL TO authe
 -- User Profiles
 DROP POLICY IF EXISTS profiles_self_read ON user_profiles;
 CREATE POLICY profiles_self_read ON user_profiles FOR SELECT TO authenticated
-  USING (user_id = auth.uid() OR is_super_admin());
+  USING (user_id::text = auth.uid()::text OR is_super_admin());
 DROP POLICY IF EXISTS profiles_self_update ON user_profiles;
 CREATE POLICY profiles_self_update ON user_profiles FOR UPDATE TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid() AND role = (SELECT p.role FROM user_profiles p WHERE p.user_id = auth.uid()));
+  USING (user_id::text = auth.uid()::text) WITH CHECK (user_id::text = auth.uid()::text AND role = (SELECT p.role FROM user_profiles p WHERE p.user_id::text = auth.uid()::text));
 
 -- Organizations (Strictly owner or super_admin)
 DROP POLICY IF EXISTS orgs_owner_access ON organizations;
 CREATE POLICY orgs_owner_access ON organizations FOR ALL TO authenticated
-  USING (owner_user_id = auth.uid() OR is_super_admin())
-  WITH CHECK (owner_user_id = auth.uid() OR is_super_admin());
+  USING (owner_user_id::text = auth.uid()::text OR is_super_admin())
+  WITH CHECK (owner_user_id::text = auth.uid()::text OR is_super_admin());
 
 -- Tenants (Zero anon SELECT! Public QR reads ONLY via get_public_storefront RPC)
 DROP POLICY IF EXISTS tenants_member_read ON tenants;
